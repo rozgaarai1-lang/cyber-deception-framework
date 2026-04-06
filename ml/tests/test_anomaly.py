@@ -30,3 +30,20 @@ def test_network_flow_schema_fields():
     assert isinstance(flow.duration_ms, float)
     assert isinstance(flow.flags, list)
     assert flow.protocol in ("TCP", "UDP", "ICMP")
+
+
+from ml.anomaly.preprocess import flows_to_features
+
+
+def test_flows_to_features_shape():
+    flows = generate_flows(n_samples=100, anomaly_ratio=0.05, seed=42)
+    X, y = flows_to_features(flows)
+    assert X.shape[0] == 100
+    assert X.shape[1] == 6
+    assert y.shape[0] == 100
+
+
+def test_flows_to_features_labels():
+    flows = generate_flows(n_samples=100, anomaly_ratio=0.1, seed=42)
+    X, y = flows_to_features(flows)
+    assert set(np.unique(y)).issubset({0, 1})
