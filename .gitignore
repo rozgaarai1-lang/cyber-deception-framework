@@ -33,3 +33,7 @@ Thumbs.db
 *.h5
 *.pt
 *.onnx
+
+# ML artifacts (keep .gitkeep)
+ml/ml/artifacts/*
+!ml/ml/artifacts/.gitkeep
