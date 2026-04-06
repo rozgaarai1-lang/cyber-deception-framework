@@ -22,20 +22,36 @@ Monorepo with three main components:
 - **Run**: `cd frontend && npm run dev`
 - **Build**: `cd frontend && npm run build`
 
-### `/ml` — Shared ML Package
-- **Stack**: Python 3.12, scikit-learn, numpy, pydantic
+### `/ml` — ML Analytics Engine
+- **Stack**: Python 3.12, scikit-learn, PyTorch, FastAPI, pydantic, numpy
 - **Package manager**: Poetry
-- **Structure**:
-  - `ml/models/` — model definitions
-  - `ml/utils/` — shared ML utilities
-  - `tests/` — pytest test suite
-- **Usage**: imported by the backend as a Poetry path dependency (`ml = {path = "../ml", develop = true}`)
+- **Structure** (domain-grouped):
+  - `ml/anomaly/` — anomaly detection (IsolationForest + Autoencoder ensemble)
+  - `ml/threat/` — threat sophistication classifier (GBT, 3-class: script_kiddie/intermediate/apt)
+  - `ml/recommender/` — honeypot deployment recommender (GBR)
+  - `ml/service/` — FastAPI inference service (port 8001)
+  - `ml/registry/` — model registry (registry.json in artifacts/)
+  - `ml/utils/` — shared preprocessing helpers
+  - `ml/artifacts/` — trained model files (.gitignored)
+- **Usage**: imported by the backend as a Poetry path dependency
+- **Train models**:
+  - `cd ml && poetry run python -m ml.anomaly.train --samples 10000`
+  - `cd ml && poetry run python -m ml.threat.train --samples 5000`
+  - `cd ml && poetry run python -m ml.recommender.train --segments 15`
+- **Run inference service**: `cd ml && poetry run uvicorn ml.service.app:app --port 8001`
 - **Test**: `cd ml && poetry run pytest`
+- **Inference endpoints**:
+  - `POST /predict/anomaly` — anomaly score for a network flow
+  - `POST /predict/threat` — classify attacker sophistication
+  - `POST /predict/recommend` — suggest honeypot deployments
+  - `GET /health` — service health check
+  - `GET /models` — list loaded model versions
 
 ## Dependency Graph
 
 ```
 frontend  -->  /api proxy  -->  backend  -->  ml (path dependency)
+                                          ml/service (port 8001, standalone inference)
 ```
 
 ## Development Setup
