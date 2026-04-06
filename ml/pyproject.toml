@@ -1,0 +1,19 @@
+[tool.poetry]
+name = "ml"
+version = "0.1.0"
+description = "Shared ML models and utilities for the Cyber Deception Framework"
+authors = []
+packages = [{include = "ml"}]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+numpy = "^1.26"
+scikit-learn = "^1.4"
+pydantic = "^2.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
