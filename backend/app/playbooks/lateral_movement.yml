@@ -1,0 +1,41 @@
+id: lateral_movement
+name: "Lateral Movement Detection"
+description: "Triggered when attacker activity spans multiple segments"
+enabled: true
+
+trigger:
+  event_type: "lateral_movement"
+  conditions:
+    - field: "payload.segments_affected"
+      operator: "gte"
+      value: 2
+
+actions:
+  - type: "log_only"
+    escalation: "low"
+    params:
+      message: "Lateral movement detected from {source}"
+
+  - type: "notify_soc"
+    escalation: "low"
+    params:
+      webhook_url: "{config.soc_webhook_url}"
+      priority: "critical"
+      message: "ALERT: Lateral movement across {payload.segments_affected} segments from {source}"
+
+  - type: "deploy_honeypot"
+    escalation: "medium"
+    params:
+      service_type: "ssh"
+      segment_id: "{source_segment}"
+
+  - type: "deploy_honeypot"
+    escalation: "medium"
+    params:
+      service_type: "http"
+      segment_id: "{source_segment}"
+
+  - type: "isolate_segment"
+    escalation: "critical"
+    params:
+      segment_id: "{source_segment}"

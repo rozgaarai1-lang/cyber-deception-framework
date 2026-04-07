@@ -1,0 +1,37 @@
+id: high_engagement
+name: "High Engagement Response"
+description: "Triggered when a honeypot sees sustained attacker engagement"
+enabled: true
+
+trigger:
+  event_type: "engagement_threshold"
+  conditions:
+    - field: "payload.interactions_24h"
+      operator: "gte"
+      value: 50
+    - field: "payload.unique_attackers_24h"
+      operator: "gte"
+      value: 3
+
+actions:
+  - type: "log_only"
+    escalation: "low"
+    params:
+      message: "High engagement detected on {source}"
+
+  - type: "notify_soc"
+    escalation: "low"
+    params:
+      webhook_url: "{config.soc_webhook_url}"
+      priority: "high"
+
+  - type: "deploy_honeypot"
+    escalation: "medium"
+    params:
+      service_type: "ssh"
+      segment_id: "{source_segment}"
+
+  - type: "isolate_segment"
+    escalation: "high"
+    params:
+      segment_id: "{source_segment}"
