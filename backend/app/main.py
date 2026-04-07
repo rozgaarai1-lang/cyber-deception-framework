@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.models.database import init_db
 from app.routers import health
+from app.routers import honeypots
 from app.routers import segments
 
 
@@ -22,3 +23,4 @@ app = FastAPI(
 
 app.include_router(health.router, prefix="/api")
 app.include_router(segments.router, prefix="/api")
+app.include_router(honeypots.router, prefix="/api")
