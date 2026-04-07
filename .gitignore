@@ -37,3 +37,6 @@ Thumbs.db
 # ML artifacts (keep .gitkeep)
 ml/ml/artifacts/*
 !ml/ml/artifacts/.gitkeep
+
+# Backend database
+backend/data/
