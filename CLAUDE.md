@@ -23,6 +23,16 @@ Monorepo with three main components:
     - `container_configs.py` — Cowrie (SSH), Dionaea (SMB), Glastopf (HTTP) configs
   - `app/core/` — configuration and shared dependencies
   - `tests/` — pytest test suite
+- **Response Engine**:
+  - `app/services/playbook_engine.py` — YAML playbook loading + trigger evaluation
+  - `app/services/escalation.py` — 4-level escalation matrix (low/medium/high/critical)
+  - `app/services/audit_logger.py` — cryptographically chained dual-persistence audit log
+  - `app/services/actions/` — pluggable action types (log_only, deploy_honeypot, isolate_segment, notify_soc)
+  - `app/playbooks/` — YAML playbook definitions
+  - `app/routers/events.py` — event ingestion
+  - `app/routers/approvals.py` — human-in-the-loop approval workflow
+  - `app/routers/playbooks_api.py` — playbook management
+  - `app/routers/audit.py` — audit trail query + chain verification
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
 - **Requires**: Docker daemon running for honeypot deployment
