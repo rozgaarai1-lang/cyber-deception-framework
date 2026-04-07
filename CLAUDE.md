@@ -5,15 +5,27 @@
 Monorepo with three main components:
 
 ### `/backend` — FastAPI Backend
-- **Stack**: Python 3.12, FastAPI, uvicorn
+- **Stack**: Python 3.12, FastAPI, uvicorn, SQLAlchemy async, Docker SDK
 - **Package manager**: Poetry
-- **Entry point**: `app/main.py` — creates the FastAPI app and mounts routers
+- **Entry point**: `app/main.py` — creates the FastAPI app, initializes DB, mounts routers
 - **Structure**:
   - `app/routers/` — API route modules (all routes prefixed with `/api`)
+    - `health.py` — health check
+    - `segments.py` — network segment CRUD
+    - `honeypots.py` — honeypot deployment, status, logs
+    - `suggestions.py` — ML-driven deployment suggestions
+  - `app/models/` — SQLAlchemy ORM models + pydantic schemas
+    - `database.py` — async SQLite engine and session
+    - `honeypot.py` — Honeypot, Segment, DeploymentSuggestion models
+  - `app/services/` — business logic
+    - `honeypot_manager.py` — Docker container lifecycle
+    - `network_manager.py` — Docker bridge networks per segment
+    - `container_configs.py` — Cowrie (SSH), Dionaea (SMB), Glastopf (HTTP) configs
   - `app/core/` — configuration and shared dependencies
   - `tests/` — pytest test suite
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
+- **Requires**: Docker daemon running for honeypot deployment
 
 ### `/frontend` — React Frontend
 - **Stack**: React 18, TypeScript, Vite
