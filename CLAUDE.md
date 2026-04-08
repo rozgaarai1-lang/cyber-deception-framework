@@ -33,6 +33,13 @@ Monorepo with three main components:
   - `app/routers/approvals.py` — human-in-the-loop approval workflow
   - `app/routers/playbooks_api.py` — playbook management
   - `app/routers/audit.py` — audit trail query + chain verification
+- **Containment System**:
+  - `app/services/iptables_manager.py` — CDF-CONTAINMENT iptables chain management
+  - `app/services/containment_manager.py` — orchestrates isolation, firewall rules, DNS sinkhole with TTL
+  - `app/services/dns_sinkhole.py` — standalone async UDP DNS responder
+  - `app/services/actions/firewall_rule.py` — managed firewall rule action
+  - `app/services/actions/dns_sinkhole_action.py` — DNS sinkhole action
+  - `app/routers/containment.py` — containment lifecycle API (list, release, flush)
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
 - **Requires**: Docker daemon running for honeypot deployment
