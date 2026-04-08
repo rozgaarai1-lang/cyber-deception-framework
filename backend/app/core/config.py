@@ -43,6 +43,25 @@ class Settings(BaseSettings):
     sinkhole_upstream_dns: str = "8.8.8.8"
     containment_default_ttl: int = 3600
 
+    # Enrichment settings
+    threat_intel_cache_ttl: int = 86400
+    threat_intel_timeout: float = 5.0
+    threat_intel_circuit_breaker_threshold: int = 5
+    threat_intel_circuit_breaker_cooldown: int = 300
+
+    # Alert settings
+    alert_dedup_window_seconds: int = 300
+    alert_auto_escalation_threshold: int = 3
+
+    # SIEM settings
+    siem_dispatch_interval: int = 15
+    siem_max_retries: int = 3
+    siem_retry_backoff_base: float = 1.0
+    siem_unhealthy_threshold: int = 5
+
+    # Incident auto-escalation check interval
+    incident_escalation_interval: int = 30
+
     class Config:
         env_file = ".env"
 
