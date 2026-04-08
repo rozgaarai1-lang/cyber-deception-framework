@@ -1,3 +1,4 @@
+from app.core.config import settings
 from app.services.action_registry import Action, register_action
 
 
@@ -9,4 +10,18 @@ class IsolateSegmentAction(Action):
         return "segment_id" in params
 
     async def execute(self, params: dict, context: dict) -> dict:
-        return {"status": "stub", "message": f"Would isolate segment {params['segment_id']}", "segment_id": params["segment_id"]}
+        manager = context.get("containment_manager")
+        if not manager:
+            return {"status": "stub", "message": f"Would isolate segment {params['segment_id']}", "segment_id": params["segment_id"]}
+        record = await manager.isolate_segment(
+            segment_id=params["segment_id"], subnet=params.get("subnet", ""),
+            ttl=params.get("ttl", settings.containment_default_ttl),
+            created_by=context.get("playbook_id", "manual"),
+        )
+        return {"status": "isolated", "containment_id": record.id, "segment_id": params["segment_id"]}
+
+    async def rollback(self, params: dict, context: dict) -> None:
+        manager = context.get("containment_manager")
+        containment_id = context.get("last_result", {}).get("containment_id")
+        if manager and containment_id:
+            await manager.release(containment_id, reason="rollback")
