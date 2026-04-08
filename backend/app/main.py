@@ -9,6 +9,7 @@ from app.models.database import async_session_factory, init_db
 from app.routers import health, honeypots, segments, suggestions
 from app.routers import approvals, audit, events
 from app.routers import playbooks_api
+from app.routers import containment
 from app.services.audit_logger import AuditLogger
 from app.services.escalation import EscalationManager
 from app.services.playbook_engine import PlaybookEngine
@@ -47,14 +48,31 @@ async def _check_approval_timeouts():
         await asyncio.sleep(settings.approval_check_interval)
 
 
+async def _check_containment_expirations():
+    from app.services.containment_manager import ContainmentManager
+    from app.services.iptables_manager import IptablesManager
+    while True:
+        try:
+            async with async_session_factory() as db:
+                ipt = IptablesManager()
+                logger = AuditLogger(db, Path(settings.audit_log_file))
+                cm = ContainmentManager(db, ipt, logger)
+                await cm.check_expirations()
+        except Exception:
+            pass
+        await asyncio.sleep(30)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
     poll_task = asyncio.create_task(_poll_events())
     timeout_task = asyncio.create_task(_check_approval_timeouts())
+    containment_task = asyncio.create_task(_check_containment_expirations())
     yield
     poll_task.cancel()
     timeout_task.cancel()
+    containment_task.cancel()
 
 
 app = FastAPI(
@@ -72,3 +90,4 @@ app.include_router(events.router, prefix="/api")
 app.include_router(approvals.router, prefix="/api")
 app.include_router(playbooks_api.router, prefix="/api")
 app.include_router(audit.router, prefix="/api")
+app.include_router(containment.router, prefix="/api")
