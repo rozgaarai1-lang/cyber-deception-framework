@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     engine_poll_interval: int = 30
     approval_check_interval: int = 10
 
+    # Containment settings
+    sinkhole_listen_ip: str = "0.0.0.0"
+    sinkhole_listen_port: int = 5353
+    sinkhole_upstream_dns: str = "8.8.8.8"
+    containment_default_ttl: int = 3600
+
     class Config:
         env_file = ".env"
 
