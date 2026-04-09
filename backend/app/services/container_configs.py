@@ -8,6 +8,7 @@ class ContainerConfig:
     environment: dict[str, str] = field(default_factory=dict)
     volumes: dict[str, str] = field(default_factory=dict)
     command: str | None = None
+    description: str = ""
 
 
 CONTAINER_CONFIGS: dict[str, ContainerConfig] = {
@@ -16,18 +17,56 @@ CONTAINER_CONFIGS: dict[str, ContainerConfig] = {
         internal_port=2222,
         environment={"COWRIE_OUTPUT_JSON": "true"},
         volumes={"cowrie_logs": "/cowrie/var/log/cowrie"},
+        description="SSH/Telnet honeypot (Cowrie) — captures brute force, shell interaction",
     ),
     "smb": ContainerConfig(
         image="dinotools/dionaea:latest",
         internal_port=445,
         environment={},
         volumes={"dionaea_logs": "/opt/dionaea/var/log"},
+        description="SMB/FTP/HTTP honeypot (Dionaea) — captures malware, exploits",
     ),
     "http": ContainerConfig(
-        image="mushorg/glastopf:latest",
+        image="mushorg/snare:latest",
         internal_port=80,
         environment={},
-        volumes={"web_logs": "/opt/glastopf/log"},
+        volumes={"snare_logs": "/opt/snare/log"},
+        description="HTTP honeypot (SNARE/TANNER) — web application attack surface",
+    ),
+    "https": ContainerConfig(
+        image="mushorg/snare:latest",
+        internal_port=443,
+        environment={"SNARE_TLS": "true"},
+        volumes={"snare_tls_logs": "/opt/snare/log"},
+        description="HTTPS honeypot (SNARE/TANNER) — TLS-enabled web honeypot",
+    ),
+    "rdp": ContainerConfig(
+        image="0x4d31/rdphoney:latest",
+        internal_port=3389,
+        environment={"RDPHONEY_JSON_LOG": "true"},
+        volumes={"rdp_logs": "/var/log/rdphoney"},
+        description="RDP honeypot — captures Remote Desktop brute force and exploitation",
+    ),
+    "smtp": ContainerConfig(
+        image="phin3has/mailoney:latest",
+        internal_port=25,
+        environment={"MAILONEY_TYPE": "open_relay"},
+        volumes={"smtp_logs": "/var/log/mailoney"},
+        description="SMTP honeypot (Mailoney) — captures email credential harvesting",
+    ),
+    "ics": ContainerConfig(
+        image="mushorg/conpot:latest",
+        internal_port=502,
+        environment={"CONPOT_TEMPLATE": "default"},
+        volumes={"ics_logs": "/var/log/conpot"},
+        description="ICS/SCADA honeypot (Conpot) — Modbus/S7/HTTP industrial protocols",
+    ),
+    "ftp": ContainerConfig(
+        image="dinotools/dionaea:latest",
+        internal_port=21,
+        environment={"DIONAEA_SERVICES": "ftp"},
+        volumes={"ftp_logs": "/opt/dionaea/var/log"},
+        description="FTP honeypot (Dionaea) — captures credential theft and malware uploads",
     ),
 }
 
