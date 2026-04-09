@@ -66,6 +66,14 @@ class Settings(BaseSettings):
     decoy_echo_image: str = "alpine:latest"
     decoy_icmp_image: str = "alpine:latest"
 
+    # Auth settings
+    jwt_secret_key: str = "CHANGE-ME-IN-PRODUCTION-use-a-real-secret-key"
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 30
+    jwt_refresh_token_expire_days: int = 7
+    default_admin_username: str = "admin"
+    default_admin_password: str = "changeme"
+
     class Config:
         env_file = ".env"
 
