@@ -56,6 +56,20 @@ class FingerprintProfileORM(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
+class CredentialBaitORM(Base):
+    __tablename__ = "credential_baits"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    username = Column(String, nullable=False)
+    password = Column(String, nullable=False)
+    service_type = Column(String, nullable=False)
+    source_description = Column(String, nullable=False)
+    times_used = Column(Integer, nullable=False, default=0)
+    last_used_at = Column(DateTime, nullable=True)
+    last_used_by_ip = Column(String, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
 # --- Pydantic Schemas (API request/response) ---
 
 class SegmentCreate(PydanticBase):
@@ -134,3 +148,29 @@ class FingerprintProfileCreate(PydanticBase):
 class FingerprintProfileUpdate(PydanticBase):
     name: str | None = None
     config: dict | None = None
+
+
+class CredentialBaitResponse(PydanticBase):
+    id: str
+    username: str
+    password: str
+    service_type: str
+    source_description: str
+    times_used: int
+    last_used_at: datetime | None
+    last_used_by_ip: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class CredentialBaitCreate(PydanticBase):
+    username: str
+    password: str
+    service_type: str
+    source_description: str
+
+
+class CredentialCheckRequest(PydanticBase):
+    username: str
+    password: str
