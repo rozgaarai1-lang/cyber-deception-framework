@@ -40,6 +40,19 @@ Monorepo with three main components:
   - `app/services/actions/firewall_rule.py` — managed firewall rule action
   - `app/services/actions/dns_sinkhole_action.py` — DNS sinkhole action
   - `app/routers/containment.py` — containment lifecycle API (list, release, flush)
+- **Incident Enrichment & Alerting**:
+  - `app/services/enrichment/pipeline.py` — 4-stage enrichment pipeline orchestrator
+  - `app/services/enrichment/providers.py` — GeoIP, historical, threat intel, TTP classifier providers
+  - `app/services/correlation/engine.py` — correlation engine with 5 built-in rules
+  - `app/services/correlation/rules.py` — MultiHoneypot, RapidEscalation, KnownThreatActor, LateralMovement, DeceptionAware
+  - `app/services/alert_manager.py` — alert dedup, aggregation, incident grouping, false positive feedback
+  - `app/services/siem/connectors.py` — Splunk HEC, Elastic, Syslog/CEF, Webhook connectors
+  - `app/services/siem/dispatch_router.py` — routes alerts to enabled SIEM connectors
+  - `app/routers/alerts.py` — alert lifecycle API (list, acknowledge, resolve, false-positive, suppress)
+  - `app/routers/incidents.py` — incident management API (list, escalate, resolve)
+  - `app/routers/attackers.py` — attacker intelligence API (profiles, sessions, notes)
+  - `app/routers/siem.py` — SIEM connector management API (CRUD, health, test)
+  - `app/models/enrichment.py` — AttackerProfile, AttackerSession, Alert, Incident, SIEMConnectorConfig models
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
 - **Requires**: Docker daemon running for honeypot deployment
