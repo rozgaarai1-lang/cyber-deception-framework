@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     # Incident auto-escalation check interval
     incident_escalation_interval: int = 30
 
+    # Decoy settings
+    decoy_echo_image: str = "alpine:latest"
+    decoy_icmp_image: str = "alpine:latest"
+
     class Config:
         env_file = ".env"
 

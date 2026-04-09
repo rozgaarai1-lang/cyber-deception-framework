@@ -174,3 +174,33 @@ class CredentialBaitCreate(PydanticBase):
 class CredentialCheckRequest(PydanticBase):
     username: str
     password: str
+
+
+class DecoyServiceORM(Base):
+    __tablename__ = "decoy_services"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    segment_id = Column(String, nullable=False)
+    ip_address = Column(String, nullable=False)
+    decoy_type = Column(String, nullable=False)
+    container_id = Column(String, nullable=True)
+    status = Column(String, nullable=False, default="pending")
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class DecoyServiceResponse(PydanticBase):
+    id: str
+    segment_id: str
+    ip_address: str
+    decoy_type: str
+    container_id: str | None
+    status: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class DecoyServiceCreate(PydanticBase):
+    segment_id: str
+    ip_address: str
+    decoy_type: str
