@@ -31,6 +31,25 @@ async def ingest_event(event: EventCreate, db: AsyncSession = Depends(get_db)):
     engine.load_playbooks()
     event_dict = {"event_type": event.event_type, "source": event.source, "severity": event.severity, "payload": event.payload}
     await engine.process_event(event_dict)
+
+    # Enrichment pipeline
+    from app.services.enrichment.pipeline import EnrichmentPipeline
+    from app.services.correlation.engine import CorrelationEngine
+    from app.services.alert_manager import AlertManager
+    from app.services.siem.dispatch_router import DispatchRouter
+
+    enrichment = EnrichmentPipeline(db)
+    enriched = await enrichment.enrich(event_dict)
+
+    correlation = CorrelationEngine(db)
+    match = await correlation.evaluate(enriched)
+
+    alert_mgr = AlertManager(db)
+    alert = await alert_mgr.process(enriched, match)
+
+    dispatch = DispatchRouter(db)
+    await dispatch.dispatch(alert, None)
+
     orm.processed = True
     await db.commit()
     return EventResponse.model_validate(orm)

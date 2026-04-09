@@ -64,16 +64,73 @@ async def _check_containment_expirations():
         await asyncio.sleep(30)
 
 
+async def _dispatch_pending_alerts():
+    from app.services.siem.dispatch_router import DispatchRouter
+    from app.models.enrichment import AlertORM
+    from sqlalchemy import select
+    while True:
+        try:
+            async with async_session_factory() as db:
+                result = await db.execute(
+                    select(AlertORM).where(AlertORM.status == "open").limit(50)
+                )
+                alerts_list = list(result.scalars().all())
+                if alerts_list:
+                    router = DispatchRouter(db)
+                    for alert in alerts_list:
+                        await router.dispatch(alert, None)
+        except Exception:
+            pass
+        await asyncio.sleep(settings.siem_dispatch_interval)
+
+
+async def _auto_escalate_incidents():
+    from app.models.enrichment import IncidentORM, AlertORM
+    from sqlalchemy import select
+    import json
+    while True:
+        try:
+            async with async_session_factory() as db:
+                result = await db.execute(
+                    select(IncidentORM).where(
+                        IncidentORM.status.in_(["open", "investigating"]),
+                        IncidentORM.auto_escalated == False,
+                    )
+                )
+                for incident in result.scalars().all():
+                    alert_ids = json.loads(incident.alert_ids)
+                    if len(alert_ids) >= settings.alert_auto_escalation_threshold:
+                        alert_result = await db.execute(
+                            select(AlertORM).where(
+                                AlertORM.id.in_(alert_ids),
+                                AlertORM.severity == "high",
+                            )
+                        )
+                        high_count = len(list(alert_result.scalars().all()))
+                        if high_count >= settings.alert_auto_escalation_threshold:
+                            incident.severity = "critical"
+                            incident.escalation_level = "critical"
+                            incident.auto_escalated = True
+                await db.commit()
+        except Exception:
+            pass
+        await asyncio.sleep(settings.incident_escalation_interval)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
     poll_task = asyncio.create_task(_poll_events())
     timeout_task = asyncio.create_task(_check_approval_timeouts())
     containment_task = asyncio.create_task(_check_containment_expirations())
+    dispatch_task = asyncio.create_task(_dispatch_pending_alerts())
+    escalation_task = asyncio.create_task(_auto_escalate_incidents())
     yield
     poll_task.cancel()
     timeout_task.cancel()
     containment_task.cancel()
+    dispatch_task.cancel()
+    escalation_task.cancel()
 
 
 app = FastAPI(
