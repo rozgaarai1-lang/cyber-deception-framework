@@ -26,7 +26,11 @@ async def deploy_honeypot(
 
     hm = HoneypotManager(docker_client, db)
     try:
-        honeypot = await hm.deploy(request.segment_id, request.service_type)
+        honeypot = await hm.deploy(
+            request.segment_id, request.service_type,
+            fingerprint_profile_id=request.fingerprint_profile_id,
+            credential_bait_ids=request.credential_bait_ids,
+        )
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     return HoneypotResponse.model_validate(honeypot)

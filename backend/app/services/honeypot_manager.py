@@ -1,4 +1,5 @@
 import asyncio
+import json
 import uuid
 from datetime import datetime, timezone
 from functools import partial
@@ -33,7 +34,9 @@ class HoneypotManager:
 
         raise RuntimeError("No available ports in range")
 
-    async def deploy(self, segment_id: str, service_type: str) -> HoneypotORM:
+    async def deploy(self, segment_id: str, service_type: str,
+                     fingerprint_profile_id: str | None = None,
+                     credential_bait_ids: list[str] | None = None) -> HoneypotORM:
         if service_type not in VALID_SERVICE_TYPES:
             raise ValueError(f"Unknown service type: {service_type}")
 
@@ -47,13 +50,27 @@ class HoneypotManager:
         config = CONTAINER_CONFIGS[service_type]
         host_port = await self._find_available_port()
 
+        environment = dict(config.environment)
+        if fingerprint_profile_id:
+            from app.models.honeypot import FingerprintProfileORM
+            fp_result = await self.db.execute(
+                select(FingerprintProfileORM).where(FingerprintProfileORM.id == fingerprint_profile_id)
+            )
+            fp = fp_result.scalar_one_or_none()
+            if fp:
+                import json as json_mod
+                fp_config = json_mod.loads(fp.config) if isinstance(fp.config, str) else fp.config
+                for key, value in fp_config.items():
+                    env_key = f"CDF_{key.upper()}"
+                    environment[env_key] = str(value) if not isinstance(value, str) else value
+
         container = await asyncio.to_thread(
             partial(
                 self.client.containers.run,
                 image=config.image,
                 detach=True,
                 name=f"cdf-{service_type}-{uuid.uuid4().hex[:8]}",
-                environment=config.environment,
+                environment=environment,
                 ports={f"{config.internal_port}/tcp": host_port},
                 network=f"cdf-seg-{segment_id}",
             )
@@ -67,6 +84,8 @@ class HoneypotManager:
             status="running",
             host_port=host_port,
             container_image=config.image,
+            fingerprint_profile_id=fingerprint_profile_id,
+            credential_bait_ids=json.dumps(credential_bait_ids or []),
             created_at=datetime.now(timezone.utc),
         )
         self.db.add(honeypot)

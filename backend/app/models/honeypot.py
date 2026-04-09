@@ -29,6 +29,8 @@ class HoneypotORM(Base):
     status = Column(String, nullable=False, default="pending")
     host_port = Column(Integer, nullable=False)
     container_image = Column(String, nullable=False)
+    fingerprint_profile_id = Column(String, nullable=True)
+    credential_bait_ids = Column(String, nullable=True, default="[]")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     stopped_at = Column(DateTime, nullable=True)
 
@@ -92,6 +94,8 @@ class SegmentResponse(PydanticBase):
 class HoneypotCreate(PydanticBase):
     segment_id: str
     service_type: str
+    fingerprint_profile_id: str | None = None
+    credential_bait_ids: list[str] | None = None
 
 
 class HoneypotResponse(PydanticBase):
@@ -102,10 +106,20 @@ class HoneypotResponse(PydanticBase):
     status: str
     host_port: int
     container_image: str
+    fingerprint_profile_id: str | None = None
+    credential_bait_ids: list[str] | None = None
     created_at: datetime
     stopped_at: datetime | None
 
     model_config = {"from_attributes": True}
+
+    @field_validator("credential_bait_ids", mode="before")
+    @classmethod
+    def parse_credential_ids(cls, v):
+        if isinstance(v, str):
+            import json
+            return json.loads(v)
+        return v
 
 
 class SuggestionResponse(PydanticBase):
