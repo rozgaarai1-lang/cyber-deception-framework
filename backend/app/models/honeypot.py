@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from pydantic import BaseModel as PydanticBase
+from pydantic import BaseModel as PydanticBase, field_validator
 from sqlalchemy import Column, DateTime, Float, Integer, String
 
 from app.models.database import Base
@@ -44,6 +44,16 @@ class DeploymentSuggestionORM(Base):
     status = Column(String, nullable=False, default="pending")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     reviewed_at = Column(DateTime, nullable=True)
+
+
+class FingerprintProfileORM(Base):
+    __tablename__ = "fingerprint_profiles"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    name = Column(String, nullable=False)
+    service_type = Column(String, nullable=False)
+    config = Column(String, nullable=False, default="{}")
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
 # --- Pydantic Schemas (API request/response) ---
@@ -95,3 +105,32 @@ class SuggestionResponse(PydanticBase):
     reviewed_at: datetime | None
 
     model_config = {"from_attributes": True}
+
+
+class FingerprintProfileResponse(PydanticBase):
+    id: str
+    name: str
+    service_type: str
+    config: dict
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+    @field_validator("config", mode="before")
+    @classmethod
+    def parse_config(cls, v):
+        if isinstance(v, str):
+            import json
+            return json.loads(v)
+        return v
+
+
+class FingerprintProfileCreate(PydanticBase):
+    name: str
+    service_type: str
+    config: dict
+
+
+class FingerprintProfileUpdate(PydanticBase):
+    name: str | None = None
+    config: dict | None = None

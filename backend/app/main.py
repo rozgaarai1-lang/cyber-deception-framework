@@ -11,6 +11,7 @@ from app.routers import approvals, audit, events
 from app.routers import playbooks_api
 from app.routers import containment
 from app.routers import alerts, incidents, attackers, siem
+from app.routers import fingerprints
 from app.services.audit_logger import AuditLogger
 from app.services.escalation import EscalationManager
 from app.services.playbook_engine import PlaybookEngine
@@ -153,3 +154,4 @@ app.include_router(alerts.router, prefix="/api")
 app.include_router(incidents.router, prefix="/api")
 app.include_router(attackers.router, prefix="/api")
 app.include_router(siem.router, prefix="/api")
+app.include_router(fingerprints.router, prefix="/api")
