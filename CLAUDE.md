@@ -20,7 +20,13 @@ Monorepo with three main components:
   - `app/services/` — business logic
     - `honeypot_manager.py` — Docker container lifecycle
     - `network_manager.py` — Docker bridge networks per segment
-    - `container_configs.py` — Cowrie (SSH), Dionaea (SMB), Glastopf (HTTP) configs
+    - `container_configs.py` — 8 service types: Cowrie (SSH), Dionaea (SMB/FTP), SNARE (HTTP/HTTPS), RDPHoney (RDP), Mailoney (SMTP), Conpot (ICS/SCADA)
+    - `credential_manager.py` — credential bait management with usage tracking
+    - `decoy_network.py` — lightweight decoy services for network realism (echo HTTP, ICMP, DNS)
+  - `app/routers/fingerprints.py` — fingerprint profile CRUD (customizable honeypot identity/banners)
+  - `app/routers/credentials.py` — credential bait API (create, check, list, delete)
+  - `app/routers/decoys.py` — decoy service API (deploy, list, remove per segment)
+  - `app/models/honeypot.py` — Honeypot, Segment, DeploymentSuggestion, FingerprintProfile, CredentialBait, DecoyService models
   - `app/core/` — configuration and shared dependencies
   - `tests/` — pytest test suite
 - **Response Engine**:
