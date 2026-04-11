@@ -70,6 +70,12 @@ Monorepo with three main components:
   - 4-tier role hierarchy: viewer < analyst < responder < commander
   - JWT access tokens (30min) + refresh tokens (7 days) + API keys (X-API-Key header)
   - Default admin account seeded on first startup (admin/changeme)
+- **Simulation Mode**:
+  - `app/services/simulation_engine.py` — simulation orchestrator (single-event dry-run + batch replay)
+  - `app/models/simulation.py` — SimulationRun, SimulationResult models
+  - `app/routers/simulations.py` — simulation API (create, list, get results, delete)
+  - Processes events through enrichment, correlation, alert computation, and action evaluation without side effects
+  - Results stored in isolated simulation tables, never mixed with production data
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
 - **Requires**: Docker daemon running for honeypot deployment
