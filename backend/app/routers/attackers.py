@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,6 +15,7 @@ from app.models.enrichment import (
     AttackerSessionORM,
     AttackerSessionResponse,
 )
+from app.services.enrichment.providers import ThreatIntelProvider
 
 router = APIRouter(prefix="/attackers", tags=["attackers"])
 
@@ -86,5 +88,30 @@ async def mark_attacker_false_positive(
     if not attacker:
         raise HTTPException(status_code=404, detail="Attacker not found")
     attacker.false_positive = True
+    await db.commit()
+    return AttackerProfileResponse.model_validate(attacker)
+
+
+@router.post("/{attacker_id}/refresh-intel", response_model=AttackerProfileResponse)
+async def refresh_intel(
+    attacker_id: str,
+    db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("responder")),
+):
+    result = await db.execute(
+        select(AttackerProfileORM).where(AttackerProfileORM.id == attacker_id)
+    )
+    attacker = result.scalar_one_or_none()
+    if not attacker:
+        raise HTTPException(status_code=404, detail="Attacker not found")
+
+    provider = ThreatIntelProvider()
+    event = {"source": attacker.ip_address, "event_type": "refresh", "severity": "low", "payload": {}}
+    fragment = await provider.enrich(event, attacker)
+
+    intel = fragment.data.get("intel", {})
+    if intel:
+        attacker.known_threat_intel = json.dumps(intel)
+        attacker.is_known_malicious = fragment.data.get("is_known_malicious", False)
     await db.commit()
     return AttackerProfileResponse.model_validate(attacker)

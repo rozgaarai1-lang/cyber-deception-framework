@@ -138,6 +138,41 @@ async def _collect_honeypot_logs():
         await asyncio.sleep(settings.log_collect_interval)
 
 
+async def _refresh_threat_intel():
+    from datetime import datetime, timedelta, timezone
+    import json
+    from sqlalchemy import select
+    from app.models.enrichment import AttackerProfileORM
+    from app.services.enrichment.providers import ThreatIntelProvider
+    while True:
+        try:
+            async with async_session_factory() as db:
+                cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+                result = await db.execute(
+                    select(AttackerProfileORM)
+                    .where(AttackerProfileORM.last_seen >= cutoff)
+                    .order_by(AttackerProfileORM.total_events.desc())
+                    .limit(50)
+                )
+                profiles = list(result.scalars().all())
+                provider = ThreatIntelProvider()
+                for profile in profiles:
+                    intel_raw = profile.known_threat_intel or "{}"
+                    intel = json.loads(intel_raw) if isinstance(intel_raw, str) else intel_raw
+                    if provider._is_cache_fresh(intel):
+                        continue
+                    event = {"source": profile.ip_address, "event_type": "refresh", "severity": "low", "payload": {}}
+                    fragment = await provider.enrich(event, profile)
+                    new_intel = fragment.data.get("intel", {})
+                    if new_intel:
+                        profile.known_threat_intel = json.dumps(new_intel)
+                        profile.is_known_malicious = fragment.data.get("is_known_malicious", False)
+                await db.commit()
+        except Exception:
+            pass
+        await asyncio.sleep(settings.threat_intel_refresh_interval)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
@@ -150,6 +185,7 @@ async def lifespan(app: FastAPI):
     dispatch_task = asyncio.create_task(_dispatch_pending_alerts())
     escalation_task = asyncio.create_task(_auto_escalate_incidents())
     log_collect_task = asyncio.create_task(_collect_honeypot_logs())
+    threat_intel_task = asyncio.create_task(_refresh_threat_intel())
     yield
     poll_task.cancel()
     timeout_task.cancel()
@@ -157,6 +193,7 @@ async def lifespan(app: FastAPI):
     dispatch_task.cancel()
     escalation_task.cancel()
     log_collect_task.cancel()
+    threat_intel_task.cancel()
 
 
 app = FastAPI(
