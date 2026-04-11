@@ -124,6 +124,20 @@ async def _auto_escalate_incidents():
         await asyncio.sleep(settings.incident_escalation_interval)
 
 
+async def _collect_honeypot_logs():
+    import docker as _docker
+    from app.services.log_collector import LogCollector
+    while True:
+        try:
+            docker_client = _docker.from_env()
+            async with async_session_factory() as db:
+                collector = LogCollector(db, docker_client)
+                await collector.collect_all()
+        except Exception:
+            pass
+        await asyncio.sleep(settings.log_collect_interval)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
@@ -135,12 +149,14 @@ async def lifespan(app: FastAPI):
     containment_task = asyncio.create_task(_check_containment_expirations())
     dispatch_task = asyncio.create_task(_dispatch_pending_alerts())
     escalation_task = asyncio.create_task(_auto_escalate_incidents())
+    log_collect_task = asyncio.create_task(_collect_honeypot_logs())
     yield
     poll_task.cancel()
     timeout_task.cancel()
     containment_task.cancel()
     dispatch_task.cancel()
     escalation_task.cancel()
+    log_collect_task.cancel()
 
 
 app = FastAPI(
