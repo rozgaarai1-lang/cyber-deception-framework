@@ -9,7 +9,9 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.enrichment import AttackerProfileORM, AttackerSessionORM
+from app.services.enrichment.threat_feeds import CircuitBreaker, FeedResult, RateLimiter
 
 
 @dataclass
@@ -151,35 +153,122 @@ class HistoricalProvider:
 
 
 class ThreatIntelProvider:
-    """Return cached threat-intel data from the attacker profile."""
+    """Query external threat-intel feeds with caching, circuit breaking, and
+    rate limiting.  Falls back to cached profile data when feeds are unavailable."""
 
     name = "threat_intel"
+
+    def __init__(self) -> None:
+        self._circuit_breaker = CircuitBreaker(
+            threshold=settings.threat_intel_circuit_breaker_threshold,
+            cooldown_seconds=settings.threat_intel_circuit_breaker_cooldown,
+        )
+        self._rate_limiter = RateLimiter()
+        self._rate_limiter.configure(
+            "abuseipdb",
+            daily_limit=settings.abuseipdb_daily_limit,
+            minute_limit=settings.abuseipdb_daily_limit,  # no per-minute cap for abuseipdb
+        )
+        self._rate_limiter.configure(
+            "virustotal",
+            daily_limit=settings.virustotal_minute_limit * 60 * 24,  # generous daily
+            minute_limit=settings.virustotal_minute_limit,
+        )
+
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _is_cache_fresh(intel: dict) -> bool:
+        cached_at_str = intel.get("cached_at")
+        if not cached_at_str:
+            return False
+        try:
+            cached_at = datetime.fromisoformat(cached_at_str)
+        except (TypeError, ValueError):
+            return False
+        age = (datetime.now(timezone.utc) - cached_at).total_seconds()
+        return age < settings.threat_intel_cache_ttl
+
+    # ------------------------------------------------------------------
+
+    async def _call_feeds(self, ip: str) -> list[FeedResult]:
+        from app.services.enrichment.threat_feeds.abuseipdb import AbuseIPDBFeed
+        from app.services.enrichment.threat_feeds.virustotal import VirusTotalFeed
+
+        feeds = []
+        if settings.abuseipdb_api_key:
+            feeds.append(AbuseIPDBFeed(settings.abuseipdb_api_key))
+        if settings.virustotal_api_key:
+            feeds.append(VirusTotalFeed(settings.virustotal_api_key))
+
+        results: list[FeedResult] = []
+        for feed in feeds:
+            provider_name = feed.name
+            if self._circuit_breaker.is_open(provider_name):
+                continue
+            if not self._rate_limiter.can_proceed(provider_name):
+                continue
+            try:
+                result = await feed.lookup_ip(ip)
+                self._circuit_breaker.record_success(provider_name)
+                self._rate_limiter.record(provider_name)
+                results.append(result)
+            except Exception:
+                self._circuit_breaker.record_failure(provider_name)
+        return results
+
+    # ------------------------------------------------------------------
 
     async def enrich(
         self, event: dict, profile: Optional[AttackerProfileORM] = None
     ) -> EnrichmentFragment:
-        if profile is None:
+        # Check cached intel on the profile first
+        if profile is not None:
+            intel_raw = profile.known_threat_intel or "{}"
+            intel = json.loads(intel_raw) if isinstance(intel_raw, str) else intel_raw
+            if intel and self._is_cache_fresh(intel):
+                return EnrichmentFragment(
+                    provider_name=self.name,
+                    data={
+                        "cached": True,
+                        "is_known_malicious": profile.is_known_malicious,
+                        "intel": intel,
+                    },
+                )
+
+        # Call live feeds
+        src_ip = event.get("source_ip", "")
+        if not src_ip:
             return EnrichmentFragment(
                 provider_name=self.name,
                 data={"cached": False, "is_known_malicious": False, "intel": {}},
             )
 
-        intel_raw = profile.known_threat_intel or "{}"
-        intel = json.loads(intel_raw) if isinstance(intel_raw, str) else intel_raw
+        results = await self._call_feeds(src_ip)
 
-        if intel:
+        if not results:
             return EnrichmentFragment(
                 provider_name=self.name,
-                data={
-                    "cached": True,
-                    "is_known_malicious": profile.is_known_malicious,
-                    "intel": intel,
-                },
+                data={"cached": False, "is_known_malicious": False, "intel": {}},
             )
+
+        # Merge results
+        is_malicious = any(r.is_malicious for r in results)
+        confidence = max(r.confidence for r in results)
+        merged_intel: dict = {}
+        for r in results:
+            merged_intel[r.provider] = r.raw_data
+        merged_intel["cached_at"] = datetime.now(timezone.utc).isoformat()
+        merged_intel["is_malicious"] = is_malicious
+        merged_intel["confidence"] = confidence
 
         return EnrichmentFragment(
             provider_name=self.name,
-            data={"cached": False, "is_known_malicious": False, "intel": {}},
+            data={
+                "cached": False,
+                "is_known_malicious": is_malicious,
+                "intel": merged_intel,
+            },
         )
 
 
