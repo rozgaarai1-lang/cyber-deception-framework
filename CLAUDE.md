@@ -59,6 +59,17 @@ Monorepo with three main components:
   - `app/routers/attackers.py` — attacker intelligence API (profiles, sessions, notes)
   - `app/routers/siem.py` — SIEM connector management API (CRUD, health, test)
   - `app/models/enrichment.py` — AttackerProfile, AttackerSession, Alert, Incident, SIEMConnectorConfig models
+- **Authentication & RBAC**:
+  - `app/core/security.py` — get_current_user, require_role dependencies, CurrentUser dataclass
+  - `app/models/auth.py` — UserORM, APIKeyORM, role hierarchy, request/response schemas
+  - `app/services/auth_service.py` — password hashing (bcrypt), JWT encode/decode, user registration, admin seeding
+  - `app/services/api_key_service.py` — API key creation (SHA256 hash storage), validation, revocation
+  - `app/routers/auth.py` — login, refresh, register (commander-only), me, password change
+  - `app/routers/users.py` — user management CRUD (commander-only)
+  - `app/routers/api_keys.py` — API key management (commander creates, users list own)
+  - 4-tier role hierarchy: viewer < analyst < responder < commander
+  - JWT access tokens (30min) + refresh tokens (7 days) + API keys (X-API-Key header)
+  - Default admin account seeded on first startup (admin/changeme)
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
 - **Requires**: Docker daemon running for honeypot deployment
