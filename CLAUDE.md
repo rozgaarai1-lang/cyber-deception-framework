@@ -76,6 +76,16 @@ Monorepo with three main components:
   - `app/routers/simulations.py` — simulation API (create, list, get results, delete)
   - Processes events through enrichment, correlation, alert computation, and action evaluation without side effects
   - Results stored in isolated simulation tables, never mixed with production data
+- **Honeypot Log Parser**:
+  - `app/services/log_parsers/` — pluggable parser interface with 4 implementations
+    - `cowrie.py` — Cowrie SSH JSON logs (login attempts, commands, file downloads, sessions)
+    - `dionaea.py` — Dionaea SMB/FTP JSON logs (connections, malware, exploits)
+    - `snare.py` — SNARE HTTP/HTTPS JSON logs (requests, credential submissions)
+    - `generic.py` — regex-based fallback for RDP/SMTP/ICS (IP + timestamp extraction)
+  - `app/services/log_collector.py` — background polling + event bridge (parsed logs → EventORM → enrichment pipeline)
+  - `app/models/honeypot.py` — HoneypotLogEntryORM for structured log storage
+  - `GET /api/honeypots/{id}/logs/parsed` — query parsed logs with filters
+  - `GET /api/honeypots/{id}/logs/parsed/stats` — log summary statistics
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
 - **Requires**: Docker daemon running for honeypot deployment
