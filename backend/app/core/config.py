@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     default_admin_username: str = "admin"
     default_admin_password: str = "changeme"
 
+    # Log collection settings
+    log_collect_interval: int = 60
+
     class Config:
         env_file = ".env"
 

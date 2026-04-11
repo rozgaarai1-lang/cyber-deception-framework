@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from pydantic import BaseModel as PydanticBase, field_validator
-from sqlalchemy import Column, DateTime, Float, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String
 
 from app.models.database import Base
 
@@ -31,6 +31,7 @@ class HoneypotORM(Base):
     container_image = Column(String, nullable=False)
     fingerprint_profile_id = Column(String, nullable=True)
     credential_bait_ids = Column(String, nullable=True, default="[]")
+    last_log_offset = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     stopped_at = Column(DateTime, nullable=True)
 
@@ -218,3 +219,47 @@ class DecoyServiceCreate(PydanticBase):
     segment_id: str
     ip_address: str
     decoy_type: str
+
+
+class HoneypotLogEntryORM(Base):
+    __tablename__ = "honeypot_log_entries"
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    honeypot_id = Column(String, nullable=False)
+    service_type = Column(String, nullable=False)
+    timestamp = Column(DateTime, nullable=False)
+    source_ip = Column(String, nullable=False)
+    event_type = Column(String, nullable=False)
+    session_id = Column(String, nullable=True)
+    details = Column(String, nullable=False, default="{}")
+    event_generated = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class HoneypotLogEntryResponse(PydanticBase):
+    id: str
+    honeypot_id: str
+    service_type: str
+    timestamp: datetime
+    source_ip: str
+    event_type: str
+    session_id: str | None
+    details: dict
+    event_generated: bool
+    created_at: datetime
+    model_config = {"from_attributes": True}
+
+    @field_validator("details", mode="before")
+    @classmethod
+    def parse_details(cls, v):
+        if isinstance(v, str):
+            import json
+            return json.loads(v)
+        return v
+
+
+class LogStatsResponse(PydanticBase):
+    total_entries: int
+    unique_ips: int
+    event_type_counts: dict[str, int]
+    earliest: datetime | None
+    latest: datetime | None
