@@ -77,6 +77,13 @@ class Settings(BaseSettings):
     # Log collection settings
     log_collect_interval: int = 60
 
+    # Threat intel feed settings
+    abuseipdb_api_key: str = ""
+    abuseipdb_daily_limit: int = 1000
+    virustotal_api_key: str = ""
+    virustotal_minute_limit: int = 4
+    threat_intel_refresh_interval: int = 3600
+
     class Config:
         env_file = ".env"
 
