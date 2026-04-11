@@ -14,6 +14,7 @@ from app.routers import alerts, incidents, attackers, siem
 from app.routers import fingerprints
 from app.routers import credentials
 from app.routers import decoys
+from app.routers import auth as auth_router
 from app.services.audit_logger import AuditLogger
 from app.services.escalation import EscalationManager
 from app.services.playbook_engine import PlaybookEngine
@@ -123,6 +124,9 @@ async def _auto_escalate_incidents():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
+    async with async_session_factory() as db:
+        from app.services.auth_service import AuthService
+        await AuthService(db).seed_default_admin()
     poll_task = asyncio.create_task(_poll_events())
     timeout_task = asyncio.create_task(_check_approval_timeouts())
     containment_task = asyncio.create_task(_check_containment_expirations())
@@ -159,3 +163,4 @@ app.include_router(siem.router, prefix="/api")
 app.include_router(fingerprints.router, prefix="/api")
 app.include_router(credentials.router, prefix="/api")
 app.include_router(decoys.router, prefix="/api")
+app.include_router(auth_router.router, prefix="/api")
