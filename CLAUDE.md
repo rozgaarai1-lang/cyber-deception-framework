@@ -49,6 +49,12 @@ Monorepo with three main components:
 - **Incident Enrichment & Alerting**:
   - `app/services/enrichment/pipeline.py` — 4-stage enrichment pipeline orchestrator
   - `app/services/enrichment/providers.py` — GeoIP, historical, threat intel, TTP classifier providers
+  - `app/services/enrichment/threat_feeds/` — pluggable threat intel feeds
+    - `abuseipdb.py` — AbuseIPDB IP reputation (abuse score, reports, ISP)
+    - `virustotal.py` — VirusTotal IP + file hash analysis (malware detection ratios)
+  - Circuit breaker (5 failures → 5min cooldown) + rate limiter (1000/day AbuseIPDB, 4/min VT)
+  - Background refresh of stale intel for active attacker profiles (hourly)
+  - `POST /api/attackers/{id}/refresh-intel` — force refresh for specific attacker
   - `app/services/correlation/engine.py` — correlation engine with 5 built-in rules
   - `app/services/correlation/rules.py` — MultiHoneypot, RapidEscalation, KnownThreatActor, LateralMovement, DeceptionAware
   - `app/services/alert_manager.py` — alert dedup, aggregation, incident grouping, false positive feedback
