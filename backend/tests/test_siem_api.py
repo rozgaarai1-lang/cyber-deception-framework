@@ -36,6 +36,13 @@ def app(db):
         yield db
 
     real_app.dependency_overrides[get_db] = override_get_db
+
+    from app.core.security import get_current_user, CurrentUser
+
+    async def override_auth():
+        return CurrentUser(id="test-admin", username="admin", role="commander")
+
+    real_app.dependency_overrides[get_current_user] = override_auth
     yield real_app
     real_app.dependency_overrides.clear()
 

@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
 from app.models.honeypot import DecoyServiceCreate, DecoyServiceORM, DecoyServiceResponse
 from app.services.decoy_network import DecoyNetworkManager
@@ -16,7 +17,7 @@ def get_docker_client() -> docker.DockerClient:
 
 @router.get("", response_model=list[DecoyServiceResponse])
 async def list_decoys(
-    segment_id: str | None = None, db: AsyncSession = Depends(get_db)
+    segment_id: str | None = None, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer")),
 ):
     query = select(DecoyServiceORM)
     if segment_id:
@@ -30,6 +31,7 @@ async def deploy_decoy(
     req: DecoyServiceCreate,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     mgr = DecoyNetworkManager(docker_client, db)
     try:
@@ -44,6 +46,7 @@ async def remove_decoy(
     decoy_id: str,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     mgr = DecoyNetworkManager(docker_client, db)
     try:

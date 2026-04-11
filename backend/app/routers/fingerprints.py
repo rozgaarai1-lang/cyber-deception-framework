@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
 from app.models.honeypot import (
     FingerprintProfileCreate,
@@ -19,6 +20,7 @@ router = APIRouter(prefix="/fingerprints", tags=["fingerprints"])
 async def list_fingerprint_profiles(
     service_type: str | None = None,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("viewer")),
 ):
     stmt = select(FingerprintProfileORM)
     if service_type:
@@ -28,7 +30,7 @@ async def list_fingerprint_profiles(
 
 
 @router.get("/{profile_id}", response_model=FingerprintProfileResponse)
-async def get_fingerprint_profile(profile_id: str, db: AsyncSession = Depends(get_db)):
+async def get_fingerprint_profile(profile_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(
         select(FingerprintProfileORM).where(FingerprintProfileORM.id == profile_id)
     )
@@ -42,6 +44,7 @@ async def get_fingerprint_profile(profile_id: str, db: AsyncSession = Depends(ge
 async def create_fingerprint_profile(
     request: FingerprintProfileCreate,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("commander")),
 ):
     profile = FingerprintProfileORM(
         name=request.name,
@@ -59,6 +62,7 @@ async def update_fingerprint_profile(
     profile_id: str,
     request: FingerprintProfileUpdate,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(
         select(FingerprintProfileORM).where(FingerprintProfileORM.id == profile_id)
@@ -79,6 +83,7 @@ async def update_fingerprint_profile(
 async def delete_fingerprint_profile(
     profile_id: str,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(
         select(FingerprintProfileORM).where(FingerprintProfileORM.id == profile_id)

@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
 from app.models.response import AuditLogORM, AuditEntryResponse
 from app.services.playbook_engine import PlaybookEngine
@@ -21,13 +22,13 @@ def _get_engine(db: AsyncSession) -> PlaybookEngine:
 
 
 @router.get("")
-async def list_playbooks(db: AsyncSession = Depends(get_db)):
+async def list_playbooks(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
     engine = _get_engine(db)
     return [{"id": pb_id, "name": pb.get("name", ""), "description": pb.get("description", ""), "enabled": pb.get("enabled", True), "trigger_event_type": pb.get("trigger", {}).get("event_type", ""), "action_count": len(pb.get("actions", []))} for pb_id, pb in engine.playbooks.items()]
 
 
 @router.get("/{playbook_id}")
-async def get_playbook(playbook_id: str, db: AsyncSession = Depends(get_db)):
+async def get_playbook(playbook_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
     engine = _get_engine(db)
     pb = engine.playbooks.get(playbook_id)
     if not pb: raise HTTPException(status_code=404, detail="Playbook not found")
@@ -37,7 +38,7 @@ async def get_playbook(playbook_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/{playbook_id}/enable")
-async def enable_playbook(playbook_id: str, db: AsyncSession = Depends(get_db)):
+async def enable_playbook(playbook_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
     engine = _get_engine(db)
     if playbook_id not in engine.playbooks: raise HTTPException(status_code=404, detail="Playbook not found")
     engine.playbooks[playbook_id]["enabled"] = True
@@ -45,7 +46,7 @@ async def enable_playbook(playbook_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/{playbook_id}/disable")
-async def disable_playbook(playbook_id: str, db: AsyncSession = Depends(get_db)):
+async def disable_playbook(playbook_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
     engine = _get_engine(db)
     if playbook_id not in engine.playbooks: raise HTTPException(status_code=404, detail="Playbook not found")
     engine.playbooks[playbook_id]["enabled"] = False

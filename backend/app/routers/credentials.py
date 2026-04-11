@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
 from app.models.honeypot import (
     CredentialBaitCreate,
@@ -18,6 +19,7 @@ router = APIRouter(prefix="/credentials", tags=["credentials"])
 async def list_credentials(
     service_type: str | None = None,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("viewer")),
 ):
     mgr = CredentialManager(db)
     if service_type:
@@ -31,6 +33,7 @@ async def list_credentials(
 async def create_credential(
     request: CredentialBaitCreate,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     mgr = CredentialManager(db)
     bait = await mgr.create(
@@ -46,6 +49,7 @@ async def create_credential(
 async def check_credential(
     request: CredentialCheckRequest,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     mgr = CredentialManager(db)
     bait = await mgr.check(username=request.username, password=request.password)
@@ -58,6 +62,7 @@ async def check_credential(
 async def delete_credential(
     bait_id: str,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     result = await db.execute(
         select(CredentialBaitORM).where(CredentialBaitORM.id == bait_id)

@@ -42,6 +42,13 @@ def app(db):
     real_app.dependency_overrides[hp_docker] = lambda: mock_docker
     real_app.dependency_overrides[sug_docker] = lambda: mock_docker
     real_app.dependency_overrides[decoy_docker] = lambda: mock_docker
+
+    from app.core.security import get_current_user, CurrentUser
+
+    async def override_auth():
+        return CurrentUser(id="test-admin", username="admin", role="commander")
+
+    real_app.dependency_overrides[get_current_user] = override_auth
     yield real_app
     real_app.dependency_overrides.clear()
 

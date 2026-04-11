@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
 from app.models.honeypot import HoneypotCreate, HoneypotORM, HoneypotResponse
 from app.services.container_configs import VALID_SERVICE_TYPES
@@ -20,6 +21,7 @@ async def deploy_honeypot(
     request: HoneypotCreate,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     if request.service_type not in VALID_SERVICE_TYPES:
         raise HTTPException(status_code=422, detail=f"Invalid service type: {request.service_type}")
@@ -37,13 +39,13 @@ async def deploy_honeypot(
 
 
 @router.get("", response_model=list[HoneypotResponse])
-async def list_honeypots(db: AsyncSession = Depends(get_db)):
+async def list_honeypots(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(select(HoneypotORM))
     return [HoneypotResponse.model_validate(h) for h in result.scalars().all()]
 
 
 @router.get("/{honeypot_id}", response_model=HoneypotResponse)
-async def get_honeypot(honeypot_id: str, db: AsyncSession = Depends(get_db)):
+async def get_honeypot(honeypot_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(
         select(HoneypotORM).where(HoneypotORM.id == honeypot_id)
     )
@@ -59,6 +61,7 @@ async def get_honeypot_logs(
     tail: int = 100,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("viewer")),
 ):
     hm = HoneypotManager(docker_client, db)
     try:
@@ -73,6 +76,7 @@ async def stop_honeypot(
     honeypot_id: str,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     hm = HoneypotManager(docker_client, db)
     try:
@@ -87,6 +91,7 @@ async def remove_honeypot(
     honeypot_id: str,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     hm = HoneypotManager(docker_client, db)
     try:

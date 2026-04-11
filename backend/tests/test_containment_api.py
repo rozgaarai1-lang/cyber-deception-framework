@@ -46,6 +46,13 @@ def app(db_session, mock_iptables, tmp_path):
 
     real_app.dependency_overrides[get_db] = override_get_db
 
+    from app.core.security import get_current_user, CurrentUser
+
+    async def override_auth():
+        return CurrentUser(id="test-admin", username="admin", role="commander")
+
+    real_app.dependency_overrides[get_current_user] = override_auth
+
     with patch("app.routers.containment.IptablesManager", return_value=mock_iptables):
         yield real_app
 

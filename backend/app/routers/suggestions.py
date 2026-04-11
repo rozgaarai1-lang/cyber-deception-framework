@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
 from app.models.honeypot import (
     DeploymentSuggestionORM,
@@ -25,7 +26,7 @@ def get_docker_client() -> docker.DockerClient:
 
 
 @router.post("/generate", response_model=list[SuggestionResponse], status_code=201)
-async def generate_suggestions(db: AsyncSession = Depends(get_db)):
+async def generate_suggestions(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
     from app.models.enrichment import AttackerProfileORM
     import json as json_mod
 
@@ -122,6 +123,7 @@ async def generate_suggestions(db: AsyncSession = Depends(get_db)):
 async def list_suggestions(
     status: str | None = None,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("viewer")),
 ):
     query = select(DeploymentSuggestionORM)
     if status:
@@ -135,6 +137,7 @@ async def approve_suggestion(
     suggestion_id: str,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     result = await db.execute(
         select(DeploymentSuggestionORM).where(DeploymentSuggestionORM.id == suggestion_id)
@@ -168,6 +171,7 @@ async def approve_suggestion(
 async def reject_suggestion(
     suggestion_id: str,
     db: AsyncSession = Depends(get_db),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     result = await db.execute(
         select(DeploymentSuggestionORM).where(DeploymentSuggestionORM.id == suggestion_id)

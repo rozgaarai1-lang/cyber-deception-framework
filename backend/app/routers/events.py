@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
 from app.models.response import EventCreate, EventORM, EventResponse
 from app.services.audit_logger import AuditLogger
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/events", tags=["events"])
 
 
 @router.post("", response_model=EventResponse, status_code=201)
-async def ingest_event(event: EventCreate, db: AsyncSession = Depends(get_db)):
+async def ingest_event(event: EventCreate, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("responder"))):
     orm = EventORM(
         id=str(uuid.uuid4()), event_type=event.event_type,
         source=event.source, severity=event.severity,
@@ -56,7 +57,7 @@ async def ingest_event(event: EventCreate, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("", response_model=list[EventResponse])
-async def list_events(event_type: str | None = None, processed: bool | None = None, db: AsyncSession = Depends(get_db)):
+async def list_events(event_type: str | None = None, processed: bool | None = None, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
     query = select(EventORM).order_by(EventORM.created_at.desc())
     if event_type: query = query.where(EventORM.event_type == event_type)
     if processed is not None: query = query.where(EventORM.processed == processed)

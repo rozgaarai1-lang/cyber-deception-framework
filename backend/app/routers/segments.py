@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
 from app.models.honeypot import (
     HoneypotORM,
@@ -25,6 +26,7 @@ async def create_segment(
     segment: SegmentCreate,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     existing = await db.execute(select(SegmentORM).where(SegmentORM.id == segment.id))
     if existing.scalar_one_or_none():
@@ -45,7 +47,7 @@ async def create_segment(
 
 
 @router.get("", response_model=list[SegmentResponse])
-async def list_segments(db: AsyncSession = Depends(get_db)):
+async def list_segments(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(select(SegmentORM))
     segments = result.scalars().all()
 
@@ -65,7 +67,7 @@ async def list_segments(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/{segment_id}", response_model=dict)
-async def get_segment(segment_id: str, db: AsyncSession = Depends(get_db)):
+async def get_segment(segment_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(select(SegmentORM).where(SegmentORM.id == segment_id))
     seg = result.scalar_one_or_none()
     if not seg:
@@ -87,6 +89,7 @@ async def delete_segment(
     segment_id: str,
     db: AsyncSession = Depends(get_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
+    _: CurrentUser = Depends(require_role("responder")),
 ):
     result = await db.execute(select(SegmentORM).where(SegmentORM.id == segment_id))
     seg = result.scalar_one_or_none()

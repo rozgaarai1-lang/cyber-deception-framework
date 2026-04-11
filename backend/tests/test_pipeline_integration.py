@@ -15,6 +15,11 @@ from app.models.enrichment import AlertORM, AttackerProfileORM, AttackerSessionO
 @pytest_asyncio.fixture
 async def db():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    import app.models.honeypot  # noqa: F401
+    import app.models.response  # noqa: F401
+    import app.models.containment  # noqa: F401
+    import app.models.enrichment  # noqa: F401
+    import app.models.auth  # noqa: F401
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -31,6 +36,13 @@ def app(db):
         yield db
 
     real_app.dependency_overrides[get_db] = override_get_db
+
+    from app.core.security import get_current_user, CurrentUser
+
+    async def override_auth():
+        return CurrentUser(id="test-admin", username="admin", role="commander")
+
+    real_app.dependency_overrides[get_current_user] = override_auth
 
     mock_docker = MagicMock()
     from app.routers.segments import get_docker_client as seg_docker
