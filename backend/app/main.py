@@ -17,6 +17,7 @@ from app.routers import decoys
 from app.routers import auth as auth_router
 from app.routers import users
 from app.routers import api_keys
+from app.routers import simulations
 from app.services.audit_logger import AuditLogger
 from app.services.escalation import EscalationManager
 from app.services.playbook_engine import PlaybookEngine
@@ -168,3 +169,4 @@ app.include_router(decoys.router, prefix="/api")
 app.include_router(auth_router.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(api_keys.router, prefix="/api")
+app.include_router(simulations.router, prefix="/api")
