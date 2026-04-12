@@ -9,6 +9,13 @@ import { IncidentsPage } from "@/pages/IncidentsPage";
 import { IncidentDetailPage } from "@/pages/IncidentDetailPage";
 import { AttackersPage } from "@/pages/AttackersPage";
 import { AttackerDetailPage } from "@/pages/AttackerDetailPage";
+import { HoneypotsPage } from "@/pages/HoneypotsPage";
+import { HoneypotDetailPage } from "@/pages/HoneypotDetailPage";
+import { ContainmentPage } from "@/pages/ContainmentPage";
+import { SimulationsPage } from "@/pages/SimulationsPage";
+import { SimulationDetailPage } from "@/pages/SimulationDetailPage";
+import { SIEMPage } from "@/pages/SIEMPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,6 +46,13 @@ function App() {
               <Route path="/incidents/:id" element={<IncidentDetailPage />} />
               <Route path="/attackers" element={<AttackersPage />} />
               <Route path="/attackers/:id" element={<AttackerDetailPage />} />
+              <Route path="/honeypots" element={<HoneypotsPage />} />
+              <Route path="/honeypots/:id" element={<HoneypotDetailPage />} />
+              <Route path="/containment" element={<ContainmentPage />} />
+              <Route path="/simulations" element={<SimulationsPage />} />
+              <Route path="/simulations/:id" element={<SimulationDetailPage />} />
+              <Route path="/siem" element={<SIEMPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
               <Route path="/" element={<Navigate to="/alerts" replace />} />
             </Route>
           </Routes>
