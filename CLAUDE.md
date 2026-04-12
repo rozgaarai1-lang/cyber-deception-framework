@@ -113,7 +113,7 @@ Monorepo with three main components:
   - `src/lib/websocket.ts` — WebSocket client with exponential backoff reconnect
   - `src/components/layout/` — AppShell sidebar layout
   - `src/components/shared/` — SeverityBadge, StatusBadge, PageHeader, TimeAgo
-  - `src/pages/` — LoginPage, AlertsPage, IncidentsPage, AttackersPage + detail pages
+  - `src/pages/` — LoginPage, AlertsPage, IncidentsPage, AttackersPage, HoneypotsPage, ContainmentPage, SimulationsPage, SIEMPage, SettingsPage + detail pages
 - **Run**: `cd frontend && npm run dev`
 - **Build**: `cd frontend && npm run build`
 
