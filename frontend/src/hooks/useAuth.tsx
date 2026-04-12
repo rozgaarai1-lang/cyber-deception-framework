@@ -24,6 +24,7 @@ interface AuthState {
 
 interface AuthContextValue {
   user: User | null;
+  accessToken: string | null;
   isAuthenticated: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
@@ -99,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       user: state.user,
+      accessToken: state.accessToken,
       isAuthenticated: !!state.accessToken,
       login,
       logout,
