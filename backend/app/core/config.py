@@ -84,6 +84,9 @@ class Settings(BaseSettings):
     virustotal_minute_limit: int = 4
     threat_intel_refresh_interval: int = 3600
 
+    # Forensics settings
+    artifacts_dir: str = "data/artifacts"
+
     class Config:
         env_file = ".env"
 
