@@ -103,9 +103,17 @@ Monorepo with three main components:
 - **Requires**: Docker daemon running for honeypot deployment
 
 ### `/frontend` — React Frontend
-- **Stack**: React 18, TypeScript, Vite
+- **Stack**: React 18, TypeScript, Vite, shadcn/ui + Tailwind CSS, React Router v6, TanStack Query v5
 - **Entry point**: `src/main.tsx`
-- **Dev proxy**: Vite proxies `/api/*` requests to `http://localhost:8000`
+- **Dev proxy**: Vite proxies `/api/*` to `http://localhost:8000`, `/ws` to `ws://localhost:8000`
+- **Structure**:
+  - `src/hooks/useAuth.tsx` — AuthProvider with JWT token management
+  - `src/hooks/useWebSocket.ts` — WebSocket hook with TanStack Query cache invalidation
+  - `src/lib/api.ts` — Axios client with auth interceptor and token refresh
+  - `src/lib/websocket.ts` — WebSocket client with exponential backoff reconnect
+  - `src/components/layout/` — AppShell sidebar layout
+  - `src/components/shared/` — SeverityBadge, StatusBadge, PageHeader, TimeAgo
+  - `src/pages/` — LoginPage, AlertsPage, IncidentsPage, AttackersPage + detail pages
 - **Run**: `cd frontend && npm run dev`
 - **Build**: `cd frontend && npm run build`
 
