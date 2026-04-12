@@ -92,6 +92,13 @@ Monorepo with three main components:
   - `app/models/honeypot.py` — HoneypotLogEntryORM for structured log storage
   - `GET /api/honeypots/{id}/logs/parsed` — query parsed logs with filters
   - `GET /api/honeypots/{id}/logs/parsed/stats` — log summary statistics
+- **Attack Replay & Forensics**:
+  - `app/models/forensics.py` — ForensicArtifactORM, SessionTimelineEntry
+  - `app/services/forensic_service.py` — artifact capture (SHA256 dedup), timeline assembly, file storage
+  - `app/routers/forensics.py` — timeline API, artifact CRUD, file download, VT analysis trigger
+  - Artifacts stored at `data/artifacts/{sha256[:2]}/{sha256}` (filesystem, deduplicated)
+  - Log collector auto-captures artifact metadata on file_download/malware_upload events
+  - Frontend: Timeline tab + Artifacts card in AttackerDetailPage
 - **Real-time WebSocket Feeds**:
   - `app/core/event_bus.py` — in-process async pub/sub with wildcard channel support
   - `app/services/ws_manager.py` — WebSocket connection + subscription manager
