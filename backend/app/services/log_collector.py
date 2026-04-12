@@ -131,23 +131,34 @@ class LogCollector:
                 if entry.event_type in ("file_download", "malware_upload"):
                     file_sha256 = entry.details.get("sha256", "")
                     if file_sha256:
-                        from app.services.forensic_service import ForensicService
                         from app.models.enrichment import AttackerProfileORM
-                        forensic_svc = ForensicService(self.db)
-                        attacker_result = await self.db.execute(
-                            select(AttackerProfileORM).where(
-                                AttackerProfileORM.ip_address == entry.source_ip
+                        from app.models.forensics import ForensicArtifactORM
+                        # Dedup: skip if artifact with this SHA256 already exists
+                        existing = await self.db.execute(
+                            select(ForensicArtifactORM).where(ForensicArtifactORM.sha256 == file_sha256)
+                        )
+                        if not existing.scalar_one_or_none():
+                            attacker_result = await self.db.execute(
+                                select(AttackerProfileORM).where(
+                                    AttackerProfileORM.ip_address == entry.source_ip
+                                )
                             )
-                        )
-                        attacker = attacker_result.scalar_one_or_none()
-                        attacker_id = attacker.id if attacker else None
-                        await forensic_svc.capture_artifact(
-                            honeypot_id=honeypot_id,
-                            attacker_id=attacker_id,
-                            session_id=entry.session_id,
-                            file_bytes=b"",
-                            file_name=entry.details.get("filename", entry.details.get("url", "unknown")),
-                        )
+                            attacker = attacker_result.scalar_one_or_none()
+                            import hashlib
+                            artifact = ForensicArtifactORM(
+                                id=str(uuid.uuid4()),
+                                attacker_id=attacker.id if attacker else None,
+                                honeypot_id=honeypot_id,
+                                session_id=entry.session_id,
+                                sha256=file_sha256,
+                                md5=entry.details.get("md5", hashlib.md5(b"").hexdigest()),
+                                file_name=entry.details.get("filename", entry.details.get("url", "unknown")),
+                                file_size=0,
+                                file_type="unknown",
+                                storage_path="",
+                                captured_at=entry.timestamp,
+                            )
+                            self.db.add(artifact)
 
                 count += 1
 

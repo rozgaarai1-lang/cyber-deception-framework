@@ -1,10 +1,11 @@
+import io
 import json
+import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-import io
 
 from app.core.security import CurrentUser, require_role
 from app.models.database import get_db
@@ -12,6 +13,14 @@ from app.models.forensics import ForensicArtifactORM, ForensicArtifactResponse, 
 from app.services.forensic_service import ForensicService
 
 router = APIRouter(prefix="/forensics", tags=["forensics"])
+
+SHA256_PATTERN = r"^[a-f0-9]{64}$"
+
+
+def _sanitize_filename(name: str) -> str:
+    """Strip path separators, control chars, and quotes from a filename."""
+    name = re.sub(r'[/\\:*?"<>|\x00-\x1f]', "_", name)
+    return name or "artifact"
 
 
 @router.get("/timeline/{attacker_id}", response_model=list[SessionTimelineEntry])
@@ -49,7 +58,7 @@ async def list_artifacts(
 
 @router.get("/artifacts/{sha256}", response_model=ForensicArtifactResponse)
 async def get_artifact(
-    sha256: str,
+    sha256: str = Path(pattern=SHA256_PATTERN),
     db: AsyncSession = Depends(get_db),
     _: CurrentUser = Depends(require_role("analyst")),
 ):
@@ -64,7 +73,7 @@ async def get_artifact(
 
 @router.get("/artifacts/{sha256}/download")
 async def download_artifact(
-    sha256: str,
+    sha256: str = Path(pattern=SHA256_PATTERN),
     db: AsyncSession = Depends(get_db),
     _: CurrentUser = Depends(require_role("analyst")),
 ):
@@ -83,13 +92,13 @@ async def download_artifact(
     return StreamingResponse(
         io.BytesIO(content),
         media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{artifact.file_name}"'},
+        headers={"Content-Disposition": f'attachment; filename="{_sanitize_filename(artifact.file_name)}"'},
     )
 
 
 @router.post("/artifacts/{sha256}/analyze", response_model=ForensicArtifactResponse)
 async def analyze_artifact(
-    sha256: str,
+    sha256: str = Path(pattern=SHA256_PATTERN),
     db: AsyncSession = Depends(get_db),
     _: CurrentUser = Depends(require_role("responder")),
 ):
