@@ -92,6 +92,12 @@ Monorepo with three main components:
   - `app/models/honeypot.py` — HoneypotLogEntryORM for structured log storage
   - `GET /api/honeypots/{id}/logs/parsed` — query parsed logs with filters
   - `GET /api/honeypots/{id}/logs/parsed/stats` — log summary statistics
+- **Real-time WebSocket Feeds**:
+  - `app/core/event_bus.py` — in-process async pub/sub with wildcard channel support
+  - `app/services/ws_manager.py` — WebSocket connection + subscription manager
+  - `app/routers/ws.py` — WebSocket endpoint at `/ws?token=<jwt>`
+  - 6 channels: alerts, incidents, attackers, honeypot:{id}, events, containment
+  - JWT authentication on connect, channel-based subscriptions, 30s heartbeat
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
 - **Requires**: Docker daemon running for honeypot deployment
