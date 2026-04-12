@@ -94,6 +94,11 @@ class AlertManager:
         )
         self.db.add(incident)
         await self.db.flush()
+        from app.core.event_bus import event_bus
+        try:
+            await event_bus.publish("incidents", {"id": incident.id, "title": incident.title, "severity": incident.severity, "status": incident.status})
+        except Exception:
+            pass
         return incident
 
     # ------------------------------------------------------------------
@@ -130,6 +135,11 @@ class AlertManager:
 
             existing.updated_at = datetime.now(timezone.utc)
             await self.db.commit()
+            from app.core.event_bus import event_bus
+            try:
+                await event_bus.publish("alerts", {"id": existing.id, "title": existing.title, "severity": existing.severity, "status": existing.status})
+            except Exception:
+                pass
             return existing
 
         # --- New alert ---
@@ -158,6 +168,11 @@ class AlertManager:
         )
         alert.incident_id = incident.id
         await self.db.commit()
+        from app.core.event_bus import event_bus
+        try:
+            await event_bus.publish("alerts", {"id": alert.id, "title": alert.title, "severity": alert.severity, "status": alert.status})
+        except Exception:
+            pass
         return alert
 
     # ------------------------------------------------------------------

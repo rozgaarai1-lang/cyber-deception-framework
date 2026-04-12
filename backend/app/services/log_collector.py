@@ -104,6 +104,12 @@ class LogCollector:
                 )
                 self.db.add(log_entry)
 
+                from app.core.event_bus import event_bus
+                try:
+                    await event_bus.publish(f"honeypot:{honeypot_id}", {"source_ip": entry.source_ip, "event_type": entry.event_type, "service_type": entry.service_type})
+                except Exception:
+                    pass
+
                 # Create corresponding EventORM
                 event_type, severity = _map_to_event(entry)
                 event = EventORM(

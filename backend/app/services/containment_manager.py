@@ -27,6 +27,11 @@ class ContainmentManager:
         )
         self.db.add(record)
         await self.db.commit()
+        from app.core.event_bus import event_bus
+        try:
+            await event_bus.publish("containment", {"id": record.id, "containment_type": record.containment_type, "target": record.target, "status": record.status})
+        except Exception:
+            pass
         return record
 
     async def _create_fw_rule(self, containment_id, rule_spec, direction):

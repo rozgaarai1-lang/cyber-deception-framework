@@ -51,6 +51,12 @@ async def ingest_event(event: EventCreate, db: AsyncSession = Depends(get_db), _
     dispatch = DispatchRouter(db)
     await dispatch.dispatch(alert, None)
 
+    from app.core.event_bus import event_bus
+    try:
+        await event_bus.publish("events", {"id": orm.id, "event_type": event.event_type, "source": event.source, "severity": event.severity})
+    except Exception:
+        pass
+
     orm.processed = True
     await db.commit()
     return EventResponse.model_validate(orm)

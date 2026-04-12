@@ -210,6 +210,12 @@ class EnrichmentPipeline:
 
         await self.db.commit()
 
+        from app.core.event_bus import event_bus
+        try:
+            await event_bus.publish("attackers", {"id": profile.id, "ip_address": src_ip, "threat_score": threat_score, "total_events": profile.total_events})
+        except Exception:
+            pass
+
         return EnrichmentResult(
             attacker_ip=src_ip,
             attacker_profile_id=profile.id,
