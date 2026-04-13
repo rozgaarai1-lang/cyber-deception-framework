@@ -1,0 +1,50 @@
+{
+  "os_name": "Windows Server 2019 Datacenter",
+  "os_id": "windows_server",
+  "os_codename": "1809",
+  "os_version": "10.0.17763",
+  "kernel_version": "10.0.17763.5329",
+  "pkg_manager": "none",
+  "init_system": "windows",
+  "default_shell": "/bin/bash",
+  "system_users": [
+    "root:x:0:0:root:/root:/bin/bash",
+    "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin",
+    "nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin",
+    "sshd:x:101:65534::/run/sshd:/usr/sbin/nologin"
+  ],
+  "system_groups": [
+    "root:x:0:",
+    "daemon:x:1:",
+    "nogroup:x:65534:",
+    "sshd:x:101:"
+  ],
+  "os_release_content": "PRETTY_NAME=\"Windows Server 2019 Datacenter\"\nNAME=\"Windows Server\"\nVERSION_ID=\"2019\"\nVERSION=\"10.0.17763\"\nID=windows_server",
+  "cron_jobs": [
+    "0 2 * * * /opt/scripts/windows-update-check.sh >> /var/log/updates.log 2>&1",
+    "*/15 * * * * /opt/scripts/perfmon-collect.sh > /dev/null 2>&1"
+  ],
+  "syslog_services": ["kernel", "sshd", "cron"],
+  "human_user_names": ["Administrator", "svc_sql", "svc_iis", "backup_admin", "domain_admin", "helpdesk", "audit_svc", "monitoring", "deploy_svc", "DBA_team", "netadmin", "sec_ops", "app_pool", "print_svc", "exchange_svc"],
+  "bash_history_admin": [
+    "systeminfo",
+    "net user",
+    "net localgroup administrators",
+    "ipconfig /all",
+    "netstat -an",
+    "Get-Service | Where-Object {$_.Status -eq 'Running'}",
+    "Get-EventLog -LogName Security -Newest 20",
+    "schtasks /query",
+    "wmic qfe list brief",
+    "dir C:\\inetpub\\wwwroot"
+  ],
+  "bash_history_dev": [
+    "dotnet build",
+    "dotnet run",
+    "git pull origin main",
+    "msbuild /p:Configuration=Release",
+    "iisreset /restart"
+  ],
+  "stub_processes": ["cron"],
+  "proc_cgroup_content": "0::/system.slice/ssh.service"
+}

@@ -19,6 +19,7 @@ from app.routers import users
 from app.routers import api_keys
 from app.routers import simulations
 from app.routers import forensics
+from app.routers import hardening
 from app.routers import ws
 from app.services.audit_logger import AuditLogger
 from app.services.escalation import EscalationManager
@@ -226,4 +227,5 @@ app.include_router(users.router, prefix="/api")
 app.include_router(api_keys.router, prefix="/api")
 app.include_router(simulations.router, prefix="/api")
 app.include_router(forensics.router, prefix="/api")
+app.include_router(hardening.router, prefix="/api")
 app.include_router(ws.router)

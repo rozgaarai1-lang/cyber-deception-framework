@@ -99,6 +99,15 @@ Monorepo with three main components:
   - Artifacts stored at `data/artifacts/{sha256[:2]}/{sha256}` (filesystem, deduplicated)
   - Log collector auto-captures artifact metadata on file_download/malware_upload events
   - Frontend: Timeline tab + Artifacts card in AttackerDetailPage
+- **Container Anti-Fingerprinting**:
+  - `app/models/hardening.py` — HardeningProfileORM, DockerHardeningConfig, validation schemas
+  - `app/services/artifact_generator.py` — generates realistic /etc, /proc, /var/log, bash_history, cron, init wrapper
+  - `app/services/hardening_service.py` — orchestrates profile → Docker config (MAC spoofing, volume mounts, cap_drop)
+  - `app/services/os_templates/` — JSON OS identity templates (Ubuntu 22.04, CentOS 7, Debian 12, Windows Server 2019)
+  - `app/routers/hardening.py` — hardening profile CRUD API + template listing
+  - Honeypot manager applies hardening at deploy (mac_address, volumes, entrypoint, capabilities)
+  - Artifacts stored at `data/hardening/{honeypot_id}/`, cleaned up on stop
+  - Linux hosts: full hardening including /proc mounts. Non-Linux: proc mounts skipped with warning
 - **Real-time WebSocket Feeds**:
   - `app/core/event_bus.py` — in-process async pub/sub with wildcard channel support
   - `app/services/ws_manager.py` — WebSocket connection + subscription manager

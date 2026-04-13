@@ -36,7 +36,8 @@ class HoneypotManager:
 
     async def deploy(self, segment_id: str, service_type: str,
                      fingerprint_profile_id: str | None = None,
-                     credential_bait_ids: list[str] | None = None) -> HoneypotORM:
+                     credential_bait_ids: list[str] | None = None,
+                     hardening_profile_id: str | None = None) -> HoneypotORM:
         if service_type not in VALID_SERVICE_TYPES:
             raise ValueError(f"Unknown service type: {service_type}")
 
@@ -64,6 +65,29 @@ class HoneypotManager:
                     env_key = f"CDF_{key.upper()}"
                     environment[env_key] = str(value) if not isinstance(value, str) else value
 
+        # Apply anti-fingerprinting hardening
+        extra_volumes = {}
+        extra_kwargs = {}
+        if hardening_profile_id:
+            from app.services.hardening_service import HardeningService
+            hardening_svc = HardeningService(self.db)
+            hardening_config = await hardening_svc.prepare(
+                honeypot_id=str(uuid.uuid4()),
+                hardening_profile_id=hardening_profile_id,
+                service_type=service_type,
+            )
+            extra_volumes = hardening_config.volumes
+            extra_kwargs = {
+                "mac_address": hardening_config.mac_address,
+                "cap_add": hardening_config.cap_add,
+                "cap_drop": hardening_config.cap_drop,
+                "entrypoint": hardening_config.entrypoint,
+            }
+            environment.update(hardening_config.environment)
+
+        all_volumes = dict(getattr(config, 'volumes', {}) or {})
+        all_volumes.update(extra_volumes)
+
         container = await asyncio.to_thread(
             partial(
                 self.client.containers.run,
@@ -73,6 +97,8 @@ class HoneypotManager:
                 environment=environment,
                 ports={f"{config.internal_port}/tcp": host_port},
                 network=f"cdf-seg-{segment_id}",
+                **({"volumes": all_volumes} if all_volumes else {}),
+                **extra_kwargs,
             )
         )
 
@@ -86,6 +112,7 @@ class HoneypotManager:
             container_image=config.image,
             fingerprint_profile_id=fingerprint_profile_id,
             credential_bait_ids=json.dumps(credential_bait_ids or []),
+            hardening_profile_id=hardening_profile_id,
             created_at=datetime.now(timezone.utc),
         )
         self.db.add(honeypot)
@@ -108,6 +135,11 @@ class HoneypotManager:
 
         honeypot.status = "stopped"
         honeypot.stopped_at = datetime.now(timezone.utc)
+
+        if honeypot.hardening_profile_id:
+            from app.services.hardening_service import HardeningService
+            HardeningService(self.db).cleanup(honeypot.id)
+
         await self.db.commit()
         return honeypot
 
