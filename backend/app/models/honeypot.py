@@ -32,6 +32,8 @@ class HoneypotORM(Base):
     fingerprint_profile_id = Column(String, nullable=True)
     credential_bait_ids = Column(String, nullable=True, default="[]")
     hardening_profile_id = Column(String, nullable=True)
+    deployment_mode = Column(String, nullable=False, default="container")
+    vm_domain_name = Column(String, nullable=True)
     last_log_offset = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     stopped_at = Column(DateTime, nullable=True)
@@ -99,6 +101,7 @@ class HoneypotCreate(PydanticBase):
     fingerprint_profile_id: str | None = None
     credential_bait_ids: list[str] | None = None
     hardening_profile_id: str | None = None
+    deployment_mode: str = "container"
 
 
 class HoneypotResponse(PydanticBase):
@@ -112,6 +115,8 @@ class HoneypotResponse(PydanticBase):
     fingerprint_profile_id: str | None = None
     credential_bait_ids: list[str] | None = None
     hardening_profile_id: str | None = None
+    deployment_mode: str = "container"
+    vm_domain_name: str | None = None
     created_at: datetime
     stopped_at: datetime | None
 

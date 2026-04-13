@@ -87,6 +87,15 @@ class Settings(BaseSettings):
     # Forensics settings
     artifacts_dir: str = "data/artifacts"
 
+    # VM honeypot settings
+    vm_image_dir: str = "data/vm-images"
+    vm_instance_dir: str = "data/vm-instances"
+    vm_default_vcpus: int = 1
+    vm_default_memory_mb: int = 1024
+    vm_agent_heartbeat_timeout: int = 120
+    vm_graceful_shutdown_timeout: int = 30
+    vm_agent_socket_dir: str = "/var/run/cdf"
+
     class Config:
         env_file = ".env"
 
