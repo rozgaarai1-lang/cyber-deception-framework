@@ -1,0 +1,19 @@
+#cloud-config
+hostname: {{ hostname }}
+timezone: {{ timezone }}
+manage_etc_hosts: true
+
+users:
+{% for user in users %}
+  - name: {{ user.name }}
+    shell: /bin/bash
+    groups: [sudo]
+    lock_passwd: false
+    ssh_authorized_keys:
+      - {{ user.ssh_pubkey }}
+{% endfor %}
+
+runcmd:
+  - systemctl restart systemd-journald-audit.service
+  - echo "{{ agent_token }}" > /etc/cdf-agent-token
+  - echo "{{ honeypot_id }}" > /etc/cdf-honeypot-id
