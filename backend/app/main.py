@@ -24,6 +24,7 @@ from app.routers import ws
 from app.services.audit_logger import AuditLogger
 from app.services.escalation import EscalationManager
 from app.services.playbook_engine import PlaybookEngine
+from app.services.vm_agent_listener import listen_vm_agents
 
 
 async def _poll_events():
@@ -189,7 +190,9 @@ async def lifespan(app: FastAPI):
     escalation_task = asyncio.create_task(_auto_escalate_incidents())
     log_collect_task = asyncio.create_task(_collect_honeypot_logs())
     threat_intel_task = asyncio.create_task(_refresh_threat_intel())
+    vm_listener_task = asyncio.create_task(listen_vm_agents(async_session_factory))
     yield
+    vm_listener_task.cancel()
     poll_task.cancel()
     timeout_task.cancel()
     containment_task.cancel()
