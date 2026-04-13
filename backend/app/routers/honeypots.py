@@ -33,16 +33,31 @@ async def deploy_honeypot(
     if request.service_type not in VALID_SERVICE_TYPES:
         raise HTTPException(status_code=422, detail=f"Invalid service type: {request.service_type}")
 
-    hm = HoneypotManager(docker_client, db)
-    try:
-        honeypot = await hm.deploy(
-            request.segment_id, request.service_type,
-            fingerprint_profile_id=request.fingerprint_profile_id,
-            credential_bait_ids=request.credential_bait_ids,
-        )
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    return HoneypotResponse.model_validate(honeypot)
+    if request.deployment_mode == "vm":
+        from app.services.vm_manager import VMManager
+        vm = VMManager(db)
+        try:
+            honeypot = await vm.deploy(
+                request.segment_id, request.service_type,
+                hardening_profile_id=request.hardening_profile_id or "",
+            )
+        except RuntimeError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        return HoneypotResponse.model_validate(honeypot)
+    else:
+        hm = HoneypotManager(docker_client, db)
+        try:
+            honeypot = await hm.deploy(
+                request.segment_id, request.service_type,
+                fingerprint_profile_id=request.fingerprint_profile_id,
+                credential_bait_ids=request.credential_bait_ids,
+                hardening_profile_id=request.hardening_profile_id,
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        return HoneypotResponse.model_validate(honeypot)
 
 
 @router.get("", response_model=list[HoneypotResponse])
@@ -85,6 +100,18 @@ async def stop_honeypot(
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("responder")),
 ):
+    # Check deployment mode
+    result_check = await db.execute(select(HoneypotORM).where(HoneypotORM.id == honeypot_id))
+    hp_check = result_check.scalar_one_or_none()
+    if hp_check and hp_check.deployment_mode == "vm":
+        from app.services.vm_manager import VMManager
+        vm = VMManager(db)
+        try:
+            honeypot = await vm.stop(honeypot_id)
+        except ValueError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        return HoneypotResponse.model_validate(honeypot)
+
     hm = HoneypotManager(docker_client, db)
     try:
         honeypot = await hm.stop(honeypot_id)
@@ -100,6 +127,18 @@ async def remove_honeypot(
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("responder")),
 ):
+    # Check deployment mode
+    result_check = await db.execute(select(HoneypotORM).where(HoneypotORM.id == honeypot_id))
+    hp_check = result_check.scalar_one_or_none()
+    if hp_check and hp_check.deployment_mode == "vm":
+        from app.services.vm_manager import VMManager
+        vm = VMManager(db)
+        try:
+            await vm.remove(honeypot_id)
+        except ValueError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        return
+
     hm = HoneypotManager(docker_client, db)
     try:
         await hm.remove(honeypot_id)
