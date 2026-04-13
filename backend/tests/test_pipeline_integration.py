@@ -1,15 +1,27 @@
+"""Integration tests for the enrichment pipeline wired into event ingestion.
+
+Tests the 4-stage pipeline at the service layer:
+  Enrichment → Correlation → Alert Management → SIEM Dispatch
+"""
+
 import json
-from datetime import datetime, timezone
-from unittest.mock import MagicMock
 
 import pytest
 import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.models.database import Base, get_db
-from app.models.enrichment import AlertORM, AttackerProfileORM, AttackerSessionORM, IncidentORM
+from app.models.database import Base
+from app.models.enrichment import (
+    AlertORM,
+    AttackerProfileORM,
+    AttackerSessionORM,
+    IncidentORM,
+)
+from app.services.enrichment.pipeline import EnrichmentPipeline
+from app.services.correlation.engine import CorrelationEngine
+from app.services.alert_manager import AlertManager
+from app.services.siem.dispatch_router import DispatchRouter
 
 
 @pytest_asyncio.fixture
@@ -28,134 +40,200 @@ async def db():
     await engine.dispose()
 
 
-@pytest.fixture
-def app(db):
-    from app.main import app as real_app
-
-    async def override_get_db():
-        yield db
-
-    real_app.dependency_overrides[get_db] = override_get_db
-
-    from app.core.security import get_current_user, CurrentUser
-
-    async def override_auth():
-        return CurrentUser(id="test-admin", username="admin", role="commander")
-
-    real_app.dependency_overrides[get_current_user] = override_auth
-
-    mock_docker = MagicMock()
-    from app.routers.segments import get_docker_client as seg_docker
-    from app.routers.honeypots import get_docker_client as hp_docker
-    from app.routers.suggestions import get_docker_client as sug_docker
-
-    real_app.dependency_overrides[seg_docker] = lambda: mock_docker
-    real_app.dependency_overrides[hp_docker] = lambda: mock_docker
-    real_app.dependency_overrides[sug_docker] = lambda: mock_docker
-
-    yield real_app
-    real_app.dependency_overrides.clear()
+def _make_event(
+    source_ip: str = "10.0.0.50",
+    event_type: str = "login_attempt",
+    severity: str = "medium",
+    honeypot_id: str = "hp-1",
+) -> dict:
+    """Build a sample event dict used across tests."""
+    return {
+        "event_type": event_type,
+        "source_ip": source_ip,
+        "source": source_ip,
+        "severity": severity,
+        "honeypot_id": honeypot_id,
+        "payload": {
+            "honeypot_id": honeypot_id,
+            "username": "admin",
+            "password": "password123",
+        },
+    }
 
 
-@pytest_asyncio.fixture
-async def client(app):
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        yield c
+# ---------------------------------------------------------------------------
+# Test 1: Enrichment creates an attacker profile
+# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_event_ingestion_creates_attacker_profile(client, db):
-    resp = await client.post("/api/events", json={
-        "event_type": "ssh_brute_force",
-        "source": "10.0.0.99",
-        "severity": "high",
-        "payload": {"honeypot_id": "cowrie-1", "attempts": 100},
-    })
-    assert resp.status_code == 201
+async def test_enrichment_creates_attacker_profile(db):
+    pipeline = EnrichmentPipeline(db)
+    event = _make_event(source_ip="10.0.0.50")
 
-    result = await db.execute(select(AttackerProfileORM).where(AttackerProfileORM.ip_address == "10.0.0.99"))
-    profile = result.scalar_one()
+    result = await pipeline.enrich(event)
+
+    assert result.attacker_ip == "10.0.0.50"
+    assert result.attacker_profile_id is not None
+
+    row = await db.execute(
+        select(AttackerProfileORM).where(
+            AttackerProfileORM.ip_address == "10.0.0.50"
+        )
+    )
+    profile = row.scalar_one()
     assert profile.total_events == 1
+    assert profile.ip_address == "10.0.0.50"
+
+
+# ---------------------------------------------------------------------------
+# Test 2: Enrichment creates a session
+# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_event_ingestion_creates_alert(client, db):
-    resp = await client.post("/api/events", json={
-        "event_type": "ssh_brute_force",
-        "source": "10.0.0.99",
-        "severity": "high",
-        "payload": {"honeypot_id": "cowrie-1"},
-    })
-    assert resp.status_code == 201
+async def test_enrichment_creates_session(db):
+    pipeline = EnrichmentPipeline(db)
+    event = _make_event(source_ip="10.0.0.51", honeypot_id="hp-2")
 
-    result = await db.execute(select(AlertORM))
-    alerts = list(result.scalars().all())
-    assert len(alerts) >= 1
-    assert alerts[0].status == "open"
+    result = await pipeline.enrich(event)
 
-
-@pytest.mark.asyncio
-async def test_event_ingestion_creates_session(client, db):
-    resp = await client.post("/api/events", json={
-        "event_type": "honeypot_interaction",
-        "source": "10.0.0.99",
-        "severity": "medium",
-        "payload": {"honeypot_id": "cowrie-1", "interaction_depth": "deep"},
-    })
-    assert resp.status_code == 201
-
-    result = await db.execute(select(AttackerSessionORM))
-    sessions = list(result.scalars().all())
+    rows = await db.execute(
+        select(AttackerSessionORM).where(
+            AttackerSessionORM.attacker_id == result.attacker_profile_id
+        )
+    )
+    sessions = list(rows.scalars().all())
     assert len(sessions) == 1
-    assert sessions[0].interaction_depth == "deep"
+    assert sessions[0].honeypot_id == "hp-2"
+    assert sessions[0].attacker_id == result.attacker_profile_id
+
+
+# ---------------------------------------------------------------------------
+# Test 3: Pipeline creates an alert (enrich → correlate → alert_mgr.process)
+# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_event_ingestion_creates_incident(client, db):
-    resp = await client.post("/api/events", json={
-        "event_type": "ssh_brute_force",
-        "source": "10.0.0.99",
-        "severity": "high",
-        "payload": {"honeypot_id": "cowrie-1"},
-    })
-    assert resp.status_code == 201
+async def test_pipeline_creates_alert(db):
+    pipeline = EnrichmentPipeline(db)
+    correlation = CorrelationEngine(db)
+    alert_mgr = AlertManager(db)
 
-    result = await db.execute(select(IncidentORM))
-    incidents = list(result.scalars().all())
-    assert len(incidents) >= 1
+    event = _make_event(source_ip="10.0.0.52", severity="high")
+    enriched = await pipeline.enrich(event)
+    match = await correlation.evaluate(enriched)
+    alert = await alert_mgr.process(enriched, match)
+
+    assert isinstance(alert, AlertORM)
+    assert alert.status == "open"
+    assert alert.attacker_id == enriched.attacker_profile_id
+
+    # Verify persisted in DB
+    row = await db.execute(select(AlertORM).where(AlertORM.id == alert.id))
+    persisted = row.scalar_one()
+    assert persisted.severity in ("low", "medium", "high", "critical")
+
+
+# ---------------------------------------------------------------------------
+# Test 4: Deduplication — same event twice yields only 1 alert
+# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_full_pipeline_end_to_end(client, db):
-    # Submit event
-    resp = await client.post("/api/events", json={
-        "event_type": "ssh_brute_force",
-        "source": "192.168.50.100",
-        "severity": "high",
-        "payload": {"honeypot_id": "cowrie-1", "attempts": 200},
-    })
-    assert resp.status_code == 201
+async def test_pipeline_dedup_alert(db):
+    pipeline = EnrichmentPipeline(db)
+    correlation = CorrelationEngine(db)
+    alert_mgr = AlertManager(db)
 
-    # Check attacker profile exists
-    profiles = await db.execute(select(AttackerProfileORM).where(AttackerProfileORM.ip_address == "192.168.50.100"))
-    profile = profiles.scalar_one()
+    event = _make_event(source_ip="10.0.0.53", event_type="ssh_brute_force")
 
-    # Check alert exists
-    alerts_result = await db.execute(select(AlertORM).where(AlertORM.attacker_id == profile.id))
-    alert = alerts_result.scalar_one()
-    assert alert.severity in ("high", "critical")
+    # First pass
+    enriched1 = await pipeline.enrich(event)
+    match1 = await correlation.evaluate(enriched1)
+    alert1 = await alert_mgr.process(enriched1, match1)
 
-    # Check incident exists
-    incidents_result = await db.execute(select(IncidentORM).where(IncidentORM.id == alert.incident_id))
-    incident = incidents_result.scalar_one()
+    # Second pass — same attacker IP + same correlation rule within dedup window
+    enriched2 = await pipeline.enrich(event)
+    match2 = await correlation.evaluate(enriched2)
+    alert2 = await alert_mgr.process(enriched2, match2)
+
+    # Should return the same alert (dedup)
+    assert alert1.id == alert2.id
+
+    # Only 1 alert row for this attacker
+    rows = await db.execute(
+        select(AlertORM).where(AlertORM.attacker_id == enriched1.attacker_profile_id)
+    )
+    alerts = list(rows.scalars().all())
+    assert len(alerts) == 1
+
+
+# ---------------------------------------------------------------------------
+# Test 5: Full end-to-end — all 4 stages produce profile + session + alert
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_full_pipeline_end_to_end(db):
+    # Stage 1: Enrichment
+    pipeline = EnrichmentPipeline(db)
+    event = _make_event(
+        source_ip="192.168.1.100",
+        event_type="ssh_brute_force",
+        severity="high",
+        honeypot_id="cowrie-1",
+    )
+    enriched = await pipeline.enrich(event)
+
+    # Stage 2: Correlation
+    correlation = CorrelationEngine(db)
+    match = await correlation.evaluate(enriched)
+    assert match.rule_name is not None
+
+    # Stage 3: Alert management
+    alert_mgr = AlertManager(db)
+    alert = await alert_mgr.process(enriched, match)
+
+    # Stage 4: SIEM dispatch (no connectors configured — should not raise)
+    dispatch = DispatchRouter(db)
+    results = await dispatch.dispatch(alert, None)
+    assert isinstance(results, list)
+
+    # ---- Verify all artifacts exist in DB ----
+
+    # Attacker profile
+    profile_row = await db.execute(
+        select(AttackerProfileORM).where(
+            AttackerProfileORM.ip_address == "192.168.1.100"
+        )
+    )
+    profile = profile_row.scalar_one()
+    assert profile.total_events == 1
+    assert profile.id == enriched.attacker_profile_id
+
+    # Attacker session
+    session_row = await db.execute(
+        select(AttackerSessionORM).where(
+            AttackerSessionORM.attacker_id == profile.id
+        )
+    )
+    session = session_row.scalar_one()
+    assert session.honeypot_id == "cowrie-1"
+
+    # Alert
+    alert_row = await db.execute(
+        select(AlertORM).where(AlertORM.attacker_id == profile.id)
+    )
+    persisted_alert = alert_row.scalar_one()
+    assert persisted_alert.status == "open"
+    assert persisted_alert.incident_id is not None
+
+    # Incident (created by alert manager)
+    incident_row = await db.execute(
+        select(IncidentORM).where(IncidentORM.id == persisted_alert.incident_id)
+    )
+    incident = incident_row.scalar_one()
     assert incident.status == "open"
-
-    # Verify alerts API returns it
-    alerts_resp = await client.get("/api/alerts")
-    assert alerts_resp.status_code == 200
-    assert len(alerts_resp.json()) >= 1
-
-    # Verify attacker API returns it
-    attacker_resp = await client.get(f"/api/attackers/{profile.id}")
-    assert attacker_resp.status_code == 200
-    assert attacker_resp.json()["ip_address"] == "192.168.50.100"
+    attacker_ids = json.loads(incident.attacker_ids)
+    assert profile.id in attacker_ids

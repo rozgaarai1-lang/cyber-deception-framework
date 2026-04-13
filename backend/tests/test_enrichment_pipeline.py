@@ -150,7 +150,7 @@ async def test_threat_intel_provider_cached_result():
         total_events=1,
         threat_score=0.5,
         ttps="[]",
-        known_threat_intel=json.dumps({"source": "abuse_ipdb", "reports": 42}),
+        known_threat_intel=json.dumps({"source": "abuse_ipdb", "reports": 42, "cached_at": datetime.now(timezone.utc).isoformat()}),
         is_known_malicious=True,
         false_positive=False,
     )
