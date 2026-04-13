@@ -16,7 +16,7 @@ from pathlib import Path
 
 def _write(path: Path, text: str) -> None:
     """Write text with explicit UTF-8 encoding (Windows-safe)."""
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 class ArtifactGenerator:
@@ -74,14 +74,14 @@ class ArtifactGenerator:
         for i, user in enumerate(human_users):
             uid = base_uid + i
             passwd_lines.append(f"{user}:x:{uid}:{uid}:{user.title()}:/home/{user}:{template['default_shell']}")
-        (etc / "passwd").write_text("\n".join(passwd_lines) + "\n", encoding="utf-8")
+        (etc / "passwd").write_text("\n".join(passwd_lines) + "\n", encoding="utf-8", newline="\n")
 
         # shadow: locked entries for all
         shadow_lines = []
         for line in passwd_lines:
             uname = line.split(":")[0]
             shadow_lines.append(f"{uname}:!:19700:0:99999:7:::")
-        (etc / "shadow").write_text("\n".join(shadow_lines) + "\n", encoding="utf-8")
+        (etc / "shadow").write_text("\n".join(shadow_lines) + "\n", encoding="utf-8", newline="\n")
 
         # group: system groups + human user groups + add humans to sudo/wheel
         group_lines = list(template["system_groups"])
@@ -94,9 +94,9 @@ class ArtifactGenerator:
                 members = ",".join(human_users[:3])
                 group_lines[j] = line.rstrip(":") + members if line.endswith(":") else line + "," + members
                 break
-        (etc / "group").write_text("\n".join(group_lines) + "\n", encoding="utf-8")
+        (etc / "group").write_text("\n".join(group_lines) + "\n", encoding="utf-8", newline="\n")
 
-        (etc / "hostname").write_text(hostname + "\n", encoding="utf-8")
+        (etc / "hostname").write_text(hostname + "\n", encoding="utf-8", newline="\n")
 
         fake_hosts = [f"10.0.{random.randint(1,254)}.{random.randint(1,254)}" for _ in range(3)]
         hosts_content = (
@@ -107,15 +107,15 @@ class ArtifactGenerator:
             f"{fake_hosts[1]}\tredis-01.internal\n"
             f"{fake_hosts[2]}\tmonitoring.internal\n"
         )
-        (etc / "hosts").write_text(hosts_content, encoding="utf-8")
-        (etc / "os-release").write_text(template["os_release_content"] + "\n", encoding="utf-8")
-        (etc / "machine-id").write_text(uuid.uuid4().hex + "\n", encoding="utf-8")
+        (etc / "hosts").write_text(hosts_content, encoding="utf-8", newline="\n")
+        (etc / "os-release").write_text(template["os_release_content"] + "\n", encoding="utf-8", newline="\n")
+        (etc / "machine-id").write_text(uuid.uuid4().hex + "\n", encoding="utf-8", newline="\n")
 
         dns1 = f"10.0.{random.randint(0,3)}.{random.randint(1,5)}"
         dns2 = f"10.0.{random.randint(0,3)}.{random.randint(1,5)}"
         (etc / "resolv.conf").write_text(
             f"nameserver {dns1}\nnameserver {dns2}\nsearch internal.corp\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
 
         (etc / "nsswitch.conf").write_text(
@@ -126,7 +126,7 @@ class ArtifactGenerator:
             "networks:       files\n"
             "protocols:      db files\n"
             "services:       db files\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
 
     def _generate_proc(self, root: Path, template: dict, uptime_days: int) -> None:
@@ -137,36 +137,36 @@ class ArtifactGenerator:
         (proc / "version").write_text(
             f"Linux version {kernel} (gcc version 12.3.0 (Ubuntu 12.3.0-1ubuntu1~22.04)) "
             f"#1 SMP PREEMPT_DYNAMIC Tue Oct 10 14:10:20 UTC 2023\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
 
         uptime_secs = uptime_days * 86400 + random.randint(0, 86400)
         idle_secs = int(uptime_secs * random.uniform(0.85, 0.95))
-        (proc / "uptime").write_text(f"{uptime_secs:.2f} {idle_secs:.2f}\n", encoding="utf-8")
+        (proc / "uptime").write_text(f"{uptime_secs:.2f} {idle_secs:.2f}\n", encoding="utf-8", newline="\n")
 
         proc1 = proc / "1"
         proc1.mkdir(parents=True, exist_ok=True)
-        (proc1 / "cgroup").write_text(template["proc_cgroup_content"] + "\n", encoding="utf-8")
+        (proc1 / "cgroup").write_text(template["proc_cgroup_content"] + "\n", encoding="utf-8", newline="\n")
 
         (proc1 / "environ").write_text(
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\x00"
             "HOME=/root\x00"
             "LANG=en_US.UTF-8\x00"
             "TERM=linux\x00",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
 
         # /proc/1/cmdline — must show /sbin/init, NOT container entrypoint
-        (proc1 / "cmdline").write_text("/sbin/init\x00", encoding="utf-8")
+        (proc1 / "cmdline").write_text("/sbin/init\x00", encoding="utf-8", newline="\n")
 
         proc_self = proc / "self"
         proc_self.mkdir(parents=True, exist_ok=True)
-        (proc_self / "cgroup").write_text(template["proc_cgroup_content"] + "\n", encoding="utf-8")
+        (proc_self / "cgroup").write_text(template["proc_cgroup_content"] + "\n", encoding="utf-8", newline="\n")
 
         # /proc/1/mountinfo — fake real-server mount table
         mountinfo = template.get("proc_mountinfo_content", "")
         if mountinfo:
-            (proc1 / "mountinfo").write_text(mountinfo + "\n", encoding="utf-8")
+            (proc1 / "mountinfo").write_text(mountinfo + "\n", encoding="utf-8", newline="\n")
 
     def _generate_logs(self, root: Path, template: dict, boot_time: datetime, now: datetime, hostname: str) -> None:
         var_log = root / "var" / "log"
@@ -189,7 +189,7 @@ class ArtifactGenerator:
             entries.append(entry)
 
         entries.sort()
-        (var_log / log_name).write_text("\n".join(entries) + "\n", encoding="utf-8")
+        (var_log / log_name).write_text("\n".join(entries) + "\n", encoding="utf-8", newline="\n")
 
         auth_entries = []
         auth_count = random.randint(50, 100)
@@ -205,7 +205,7 @@ class ArtifactGenerator:
             auth_entries.append(entry)
 
         auth_entries.sort()
-        (var_log / "auth.log").write_text("\n".join(auth_entries) + "\n", encoding="utf-8")
+        (var_log / "auth.log").write_text("\n".join(auth_entries) + "\n", encoding="utf-8", newline="\n")
 
         kern_entries = []
         for i in range(30):
@@ -224,7 +224,7 @@ class ArtifactGenerator:
             ])
             entry = ts.strftime("%b %d %H:%M:%S") + f" {hostname} kernel: [{i * 0.5:.6f}] {msg}"
             kern_entries.append(entry)
-        (var_log / "kern.log").write_text("\n".join(kern_entries) + "\n", encoding="utf-8")
+        (var_log / "kern.log").write_text("\n".join(kern_entries) + "\n", encoding="utf-8", newline="\n")
 
     def _random_syslog_message(self, service: str) -> str:
         messages = {
@@ -264,7 +264,7 @@ class ArtifactGenerator:
         admin_cmds = list(template.get("bash_history_admin", []))
         count = random.randint(50, 200)
         history = [random.choice(admin_cmds) for _ in range(count)]
-        (root_hist / ".bash_history").write_text("\n".join(history) + "\n", encoding="utf-8")
+        (root_hist / ".bash_history").write_text("\n".join(history) + "\n", encoding="utf-8", newline="\n")
 
         dev_cmds = list(template.get("bash_history_dev", []))
         for user in human_users:
@@ -273,12 +273,12 @@ class ArtifactGenerator:
             user_count = random.randint(20, 50)
             cmds = dev_cmds if user in ("jsmith", "mchen", "devops") else admin_cmds
             user_hist = [random.choice(cmds) for _ in range(user_count)]
-            (user_home / ".bash_history").write_text("\n".join(user_hist) + "\n", encoding="utf-8")
+            (user_home / ".bash_history").write_text("\n".join(user_hist) + "\n", encoding="utf-8", newline="\n")
 
     def _generate_cron(self, root: Path, template: dict) -> None:
         cron_dir = root / "var" / "spool" / "cron" / "crontabs"
         cron_dir.mkdir(parents=True, exist_ok=True)
-        (cron_dir / "root").write_text("\n".join(template["cron_jobs"]) + "\n", encoding="utf-8")
+        (cron_dir / "root").write_text("\n".join(template["cron_jobs"]) + "\n", encoding="utf-8", newline="\n")
 
     def _generate_home_dirs(self, root: Path, human_users: list[str], default_shell: str) -> None:
         for user in human_users:
@@ -286,12 +286,12 @@ class ArtifactGenerator:
             home.mkdir(parents=True, exist_ok=True)
             ssh_dir = home / ".ssh"
             ssh_dir.mkdir(exist_ok=True)
-            (ssh_dir / "authorized_keys").write_text("", encoding="utf-8")
+            (ssh_dir / "authorized_keys").write_text("", encoding="utf-8", newline="\n")
             (home / ".bashrc").write_text(
                 f"# ~/.bashrc: executed by bash for non-login shells.\n"
                 f"export PATH=$HOME/bin:$PATH\n"
                 f"alias ll='ls -alF'\nalias la='ls -A'\n",
-                encoding="utf-8",
+                encoding="utf-8", newline="\n",
             )
             (home / ".profile").write_text(
                 f'# ~/.profile: executed by the command interpreter for login shells.\n'
@@ -300,7 +300,7 @@ class ArtifactGenerator:
                 f'        . "$HOME/.bashrc"\n'
                 f'    fi\n'
                 f'fi\n',
-                encoding="utf-8",
+                encoding="utf-8", newline="\n",
             )
 
     # ----------------------------------------------------------------
@@ -334,10 +334,10 @@ class ArtifactGenerator:
                     f"Description: {pkg.get('description', pkg['name'])}\n"
                 )
                 status_entries.append(entry)
-            (dpkg_dir / "status").write_text("\n".join(status_entries) + "\n", encoding="utf-8")
+            (dpkg_dir / "status").write_text("\n".join(status_entries) + "\n", encoding="utf-8", newline="\n")
 
             # /var/lib/dpkg/available (empty is fine)
-            (dpkg_dir / "available").write_text("", encoding="utf-8")
+            (dpkg_dir / "available").write_text("", encoding="utf-8", newline="\n")
 
             # /var/cache/apt/pkgcache.bin — just needs to exist
             apt_cache = root / "var" / "cache" / "apt"
@@ -347,7 +347,7 @@ class ArtifactGenerator:
             # /var/lib/apt/lists — needs directory
             apt_lists = root / "var" / "lib" / "apt" / "lists"
             apt_lists.mkdir(parents=True, exist_ok=True)
-            (apt_lists / "lock").write_text("", encoding="utf-8")
+            (apt_lists / "lock").write_text("", encoding="utf-8", newline="\n")
 
         elif pkg_manager == "yum":
             # CentOS: /var/lib/rpm/Packages (fake binary)
@@ -364,7 +364,7 @@ class ArtifactGenerator:
             # Also generate /var/lib/yum for history
             yum_dir = root / "var" / "lib" / "yum"
             yum_dir.mkdir(parents=True, exist_ok=True)
-            (yum_dir / "history").write_text("", encoding="utf-8")
+            (yum_dir / "history").write_text("", encoding="utf-8", newline="\n")
 
     def _generate_wtmp(self, root: Path, boot_time: datetime, now: datetime,
                        hostname: str, human_users: list[str]) -> None:
@@ -509,7 +509,7 @@ class ArtifactGenerator:
 
         mountinfo = template.get("proc_mountinfo_content", "")
         if mountinfo:
-            (proc1 / "mountinfo").write_text(mountinfo + "\n", encoding="utf-8")
+            (proc1 / "mountinfo").write_text(mountinfo + "\n", encoding="utf-8", newline="\n")
 
     def _generate_systemctl_wrapper(self, root: Path, template: dict) -> None:
         """Generate a fake systemctl that returns realistic output."""
@@ -605,7 +605,7 @@ case "$1" in
         ;;
 esac
 '''
-        (wrapper_dir / "systemctl").write_text(script, encoding="utf-8")
+        (wrapper_dir / "systemctl").write_text(script, encoding="utf-8", newline="\n")
 
     def _generate_journalctl_wrapper(self, root: Path, template: dict,
                                      hostname: str, boot_time: datetime) -> None:
@@ -645,7 +645,7 @@ case "$1" in
         ;;
 esac
 '''
-        (wrapper_dir / "journalctl").write_text(script, encoding="utf-8")
+        (wrapper_dir / "journalctl").write_text(script, encoding="utf-8", newline="\n")
 
     def _generate_proc_dynamic_updater(self, root: Path, template: dict, uptime_days: int) -> None:
         """Generate a script that continuously updates /proc/uptime, loadavg, meminfo, stat."""
@@ -739,7 +739,7 @@ while true; do
     update_proc
 done
 '''
-        (scripts_dir / "proc-updater.sh").write_text(script, encoding="utf-8")
+        (scripts_dir / "proc-updater.sh").write_text(script, encoding="utf-8", newline="\n")
 
     def _generate_docker_leak_removal(self, root: Path) -> None:
         """Generate script to remove Docker fingerprint artifacts at container start."""
@@ -781,7 +781,7 @@ if [ -w /etc/mtab ]; then
     sed -i '/overlay/d; /docker/d; /containerd/d' /etc/mtab 2>/dev/null || true
 fi
 '''
-        (scripts_dir / "docker-leak-removal.sh").write_text(script, encoding="utf-8")
+        (scripts_dir / "docker-leak-removal.sh").write_text(script, encoding="utf-8", newline="\n")
 
     def _generate_sysctl_conf(self, root: Path, template: dict) -> None:
         """Generate sysctl.conf and a script to apply TCP/IP stack tuning."""
@@ -796,7 +796,7 @@ fi
         lines = ["# CDF network stack tuning — match claimed OS fingerprint"]
         for key, val in sysctl_tuning.items():
             lines.append(f"{key} = {val}")
-        (etc / "sysctl.conf").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (etc / "sysctl.conf").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
         # Apply script
         scripts_dir = root / "opt" / "cdf"
@@ -807,7 +807,7 @@ fi
             proc_path = "/proc/sys/" + key.replace(".", "/")
             apply_lines.append(f'echo "{val}" > {proc_path} 2>/dev/null || true')
         apply_lines.append("")
-        (scripts_dir / "apply-sysctl.sh").write_text("\n".join(apply_lines), encoding="utf-8")
+        (scripts_dir / "apply-sysctl.sh").write_text("\n".join(apply_lines), encoding="utf-8", newline="\n")
 
     def _generate_init_wrapper(self, root: Path, template: dict, uptime_days: int = 30) -> None:
         """Generate the master init wrapper that orchestrates all hardening at container start."""
@@ -818,7 +818,7 @@ fi
         process_lines = []
         for proc_name in stubs:
             process_lines.append(f'# Stub: {proc_name}')
-            process_lines.append(f'(exec -a "{proc_name}" sleep infinity) &')
+            process_lines.append(f'(exec -a "{proc_name}" sleep infinity 2>/dev/null || sleep infinity) &')
             process_lines.append(f'echo "$!" > /var/run/{proc_name}.pid')
 
         # Add more realistic background processes
@@ -827,31 +827,31 @@ fi
             ("irqbalance", "irqbalance --foreground"),
         ]
         for pname, _ in extra_procs:
-            process_lines.append(f'(exec -a "{pname}" sleep infinity) &')
+            process_lines.append(f'(exec -a "{pname}" sleep infinity 2>/dev/null || sleep infinity) &')
 
         # Build service unit process stubs from systemd_units
         for u in units:
             if u.get("sub") == "running" and u["name"].endswith(".service"):
                 svc = u["name"].replace(".service", "")
                 if svc not in stubs and svc not in [p[0] for p in extra_procs]:
-                    process_lines.append(f'(exec -a "{svc}" sleep infinity) &')
+                    process_lines.append(f'(exec -a "{svc}" sleep infinity 2>/dev/null || sleep infinity) &')
 
         process_block = "\n".join(process_lines)
 
-        script = f'''#!/bin/sh
+        script = f'''#!/bin/bash
 # CDF hardening init wrapper — Level 2 anti-fingerprinting
 # Orchestrates: leak removal, process stubs, proc updater, sysctl, then honeypot
 
-set -e
+# NOTE: No set -e — scripts must not abort on non-fatal errors
 
 # ===== Phase 1: Remove Docker fingerprints =====
 if [ -x /opt/cdf/docker-leak-removal.sh ]; then
-    /opt/cdf/docker-leak-removal.sh
+    /opt/cdf/docker-leak-removal.sh 2>/dev/null || true
 fi
 
 # ===== Phase 2: Apply network stack tuning =====
 if [ -x /opt/cdf/apply-sysctl.sh ]; then
-    /opt/cdf/apply-sysctl.sh
+    /opt/cdf/apply-sysctl.sh 2>/dev/null || true
 fi
 
 # ===== Phase 3: Install wrapper commands in PATH =====
@@ -868,10 +868,10 @@ mkdir -p /var/run
 
 # ===== Phase 5: Start dynamic /proc updater =====
 if [ -f /opt/cdf/proc-updater.sh ]; then
-    chmod +x /opt/cdf/proc-updater.sh
+    chmod +x /opt/cdf/proc-updater.sh 2>/dev/null || true
     /opt/cdf/proc-updater.sh &
     PROC_UPDATER_PID=$!
-fi
+fi 2>/dev/null || true
 
 # ===== Phase 6: Set environment =====
 export LANG=en_US.UTF-8
@@ -882,4 +882,4 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # ===== Phase 7: Exec honeypot process =====
 exec "$@"
 '''
-        (root / "cdf-init.sh").write_text(script, encoding="utf-8")
+        (root / "cdf-init.sh").write_text(script, encoding="utf-8", newline="\n")

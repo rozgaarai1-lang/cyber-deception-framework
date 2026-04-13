@@ -128,7 +128,7 @@ def test_init_wrapper_has_exec(generator, ubuntu_template, profile, tmp_path):
     random.seed(42)
     root = generator.generate("hp-008", profile, ubuntu_template, str(tmp_path))
     init = (root / "cdf-init.sh").read_text()
-    assert init.startswith("#!/bin/sh")
+    assert init.startswith("#!/bin/bash") or init.startswith("#!/bin/sh")
     assert 'exec "$@"' in init
 
 
