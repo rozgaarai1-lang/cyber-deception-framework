@@ -99,13 +99,15 @@ Monorepo with three main components:
   - Artifacts stored at `data/artifacts/{sha256[:2]}/{sha256}` (filesystem, deduplicated)
   - Log collector auto-captures artifact metadata on file_download/malware_upload events
   - Frontend: Timeline tab + Artifacts card in AttackerDetailPage
-- **Container Anti-Fingerprinting**:
+- **Container Anti-Fingerprinting (Level 2)**:
   - `app/models/hardening.py` — HardeningProfileORM, DockerHardeningConfig, validation schemas
-  - `app/services/artifact_generator.py` — generates realistic /etc, /proc, /var/log, bash_history, cron, init wrapper
-  - `app/services/hardening_service.py` — orchestrates profile → Docker config (MAC spoofing, volume mounts, cap_drop)
-  - `app/services/os_templates/` — JSON OS identity templates (Ubuntu 22.04, CentOS 7, Debian 12, Windows Server 2019)
+  - `app/services/artifact_generator.py` — Level 2 artifact generation:
+    - Level 1: /etc (passwd, shadow, group, hostname, hosts, os-release, machine-id, resolv.conf, nsswitch.conf, sysctl.conf), /proc (version, uptime, cgroup, environ, cmdline, mountinfo), /var/log (syslog, auth.log, kern.log), bash histories, cron, home dirs
+    - Level 2: dpkg/rpm package database, binary wtmp/btmp/lastlog login records, fake systemctl/journalctl wrappers, dynamic /proc updater (uptime, loadavg, meminfo, stat), Docker leak removal (/.dockerenv, mountinfo, metadata blocking), TCP/IP sysctl tuning
+  - `app/services/hardening_service.py` — orchestrates profile → Docker config (MAC spoofing, ro/rw volume mounts, cap_drop ALL + NET_ADMIN/SYS_ADMIN for leak removal)
+  - `app/services/os_templates/` — JSON OS identity templates with 80+ packages, 22 systemd units, sysctl tuning, mountinfo per OS
   - `app/routers/hardening.py` — hardening profile CRUD API + template listing
-  - Honeypot manager applies hardening at deploy (mac_address, volumes, entrypoint, capabilities)
+  - Init wrapper orchestrates 7 phases: Docker leak removal → sysctl tuning → wrapper install → process stubs (exec -a named) → /proc updater → env setup → honeypot exec
   - Artifacts stored at `data/hardening/{honeypot_id}/`, cleaned up on stop
   - Linux hosts: full hardening including /proc mounts. Non-Linux: proc mounts skipped with warning
 - **Real-time WebSocket Feeds**:

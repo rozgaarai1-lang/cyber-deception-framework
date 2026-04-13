@@ -1,4 +1,9 @@
-"""Orchestrates container anti-fingerprinting hardening."""
+"""Orchestrates container anti-fingerprinting hardening.
+
+Level 2: Generates artifacts, builds Docker config with MAC spoofing,
+volume mounts (read-only identity files, writable logs/tmp), process
+capabilities for iptables/sysctl, and init wrapper orchestration.
+"""
 
 from __future__ import annotations
 
@@ -67,9 +72,11 @@ class HardeningService:
         mac_suffix = ":".join(f"{random.randint(0, 255):02X}" for _ in range(3))
         mac_address = f"{oui}:{mac_suffix}"
 
-        # Build volume mounts (host_path -> {bind: container_path, mode: ro})
+        # Build volume mounts
         volumes: dict[str, dict[str, str]] = {}
-        mount_map = {
+
+        # --- Read-only identity files (attacker must not alter these) ---
+        ro_mounts = {
             "etc/passwd": "/etc/passwd",
             "etc/shadow": "/etc/shadow",
             "etc/group": "/etc/group",
@@ -79,17 +86,49 @@ class HardeningService:
             "etc/machine-id": "/etc/machine-id",
             "etc/resolv.conf": "/etc/resolv.conf",
             "etc/nsswitch.conf": "/etc/nsswitch.conf",
-            "var/log/syslog": "/var/log/syslog",
-            "var/log/auth.log": "/var/log/auth.log",
-            "var/log/kern.log": "/var/log/kern.log",
-            "var/spool/cron/crontabs/root": "/var/spool/cron/crontabs/root",
             "cdf-init.sh": "/cdf-init.sh",
         }
 
+        # Sysctl conf
+        if (artifact_root / "etc" / "sysctl.conf").exists():
+            ro_mounts["etc/sysctl.conf"] = "/etc/sysctl.conf"
+
         # CentOS uses /var/log/messages instead of syslog
         if template["os_id"] == "centos":
-            del mount_map["var/log/syslog"]
-            mount_map["var/log/messages"] = "/var/log/messages"
+            ro_mounts["var/log/messages"] = "/var/log/messages"
+        else:
+            ro_mounts["var/log/syslog"] = "/var/log/syslog"
+
+        # --- Writable mounts (attackers expect to write to these) ---
+        rw_mounts = {
+            "var/log/auth.log": "/var/log/auth.log",
+            "var/log/kern.log": "/var/log/kern.log",
+            "var/spool/cron/crontabs/root": "/var/spool/cron/crontabs/root",
+        }
+
+        # Login records (wtmp, btmp, lastlog) — writable so sshd can update
+        for f in ["var/log/wtmp", "var/log/btmp", "var/log/lastlog"]:
+            if (artifact_root / f).exists():
+                rw_mounts[f] = f"/{f}"
+
+        # --- Level 2: New artifact mounts ---
+
+        # Package database
+        if (artifact_root / "var" / "lib" / "dpkg" / "status").exists():
+            ro_mounts["var/lib/dpkg/status"] = "/var/lib/dpkg/status"
+            ro_mounts["var/lib/dpkg/available"] = "/var/lib/dpkg/available"
+        if (artifact_root / "var" / "lib" / "rpm" / "Packages").exists():
+            ro_mounts["var/lib/rpm/Packages"] = "/var/lib/rpm/Packages"
+
+        # Fake systemctl/journalctl wrappers
+        if (artifact_root / "usr" / "local" / "bin" / "systemctl").exists():
+            ro_mounts["usr/local/bin/systemctl"] = "/usr/local/bin/systemctl"
+        if (artifact_root / "usr" / "local" / "bin" / "journalctl").exists():
+            ro_mounts["usr/local/bin/journalctl"] = "/usr/local/bin/journalctl"
+
+        # CDF scripts directory (proc updater, leak removal, sysctl apply)
+        if (artifact_root / "opt" / "cdf").exists():
+            ro_mounts["opt/cdf"] = "/opt/cdf"
 
         # Proc mounts — Linux only
         proc_mounts = {
@@ -97,11 +136,19 @@ class HardeningService:
             "proc/uptime": "/proc/uptime",
             "proc/1/cgroup": "/proc/1/cgroup",
             "proc/1/environ": "/proc/1/environ",
+            "proc/1/cmdline": "/proc/1/cmdline",
             "proc/self/cgroup": "/proc/self/cgroup",
         }
 
+        # Mountinfo for Docker leak masking
+        if (artifact_root / "proc" / "1" / "mountinfo").exists():
+            proc_mounts["proc/1/mountinfo"] = "/cdf-mountinfo"
+            # Also provide cgroup and cmdline as bind-mount sources
+            proc_mounts["proc/1/cgroup"] = "/cdf-cgroup"
+            proc_mounts["proc/1/cmdline"] = "/cdf-cmdline"
+
         if is_linux_host():
-            mount_map.update(proc_mounts)
+            ro_mounts.update(proc_mounts)
         else:
             logger.warning(
                 "Proc-level hardening unavailable on non-Linux host (%s). "
@@ -109,11 +156,19 @@ class HardeningService:
                 platform.system(),
             )
 
-        for artifact_rel, container_path in mount_map.items():
+        # Apply all read-only mounts
+        for artifact_rel, container_path in ro_mounts.items():
             host_path = str((artifact_root / artifact_rel).resolve())
-            volumes[host_path] = {"bind": container_path, "mode": "ro"}
+            if (artifact_root / artifact_rel).exists():
+                volumes[host_path] = {"bind": container_path, "mode": "ro"}
 
-        # Home dirs + root bash_history — mount entire dirs
+        # Apply all writable mounts
+        for artifact_rel, container_path in rw_mounts.items():
+            host_path = str((artifact_root / artifact_rel).resolve())
+            if (artifact_root / artifact_rel).exists():
+                volumes[host_path] = {"bind": container_path, "mode": "rw"}
+
+        # Home dirs + root bash_history
         for user_dir in (artifact_root / "home").iterdir():
             host_path = str(user_dir.resolve())
             volumes[host_path] = {"bind": f"/home/{user_dir.name}", "mode": "ro"}
@@ -125,11 +180,19 @@ class HardeningService:
                 "mode": "ro",
             }
 
-        # Capabilities
+        # Capabilities — Level 2 needs more caps for leak removal
         cap_drop = ["ALL"]
-        cap_add = ["NET_BIND_SERVICE"]
+        cap_add = [
+            "NET_BIND_SERVICE",
+            "NET_ADMIN",      # iptables for metadata blocking
+            "NET_RAW",        # Required for iptables
+            "SYS_ADMIN",      # mount --bind for proc masking
+            "SYS_PTRACE",     # /proc access for leak removal
+        ]
         extra = SERVICE_EXTRA_CAPS.get(service_type, [])
-        cap_add.extend(extra)
+        for cap in extra:
+            if cap not in cap_add:
+                cap_add.append(cap)
 
         # Entrypoint
         entrypoint = ["/bin/sh", "/cdf-init.sh"]

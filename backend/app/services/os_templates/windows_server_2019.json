@@ -46,5 +46,9 @@
     "iisreset /restart"
   ],
   "stub_processes": ["cron"],
-  "proc_cgroup_content": "0::/system.slice/ssh.service"
+  "proc_cgroup_content": "0::/system.slice/ssh.service",
+  "installed_packages": [],
+  "systemd_units": [],
+  "sysctl_tuning": {},
+  "proc_mountinfo_content": ""
 }
