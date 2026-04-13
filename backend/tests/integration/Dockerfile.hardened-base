@@ -1,0 +1,21 @@
+FROM ubuntu:22.04
+
+# Install tools that our init wrapper scripts depend on
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    iptables \
+    iproute2 \
+    mount \
+    bc \
+    procps \
+    coreutils \
+    kmod \
+    openssh-server \
+    net-tools \
+    util-linux \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create dirs our mounts expect
+RUN mkdir -p /var/run /var/log /opt/cdf /proc_fake /usr/local/bin
+
+# Default command — will be overridden by entrypoint
+CMD ["sleep", "infinity"]
