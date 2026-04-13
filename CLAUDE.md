@@ -110,6 +110,21 @@ Monorepo with three main components:
   - Init wrapper orchestrates 7 phases: Docker leak removal → sysctl tuning → wrapper install → process stubs (exec -a named) → /proc updater → env setup → honeypot exec
   - Artifacts stored at `data/hardening/{honeypot_id}/`, cleaned up on stop
   - Linux hosts: full hardening including /proc mounts. Non-Linux: proc mounts skipped with warning
+- **VM-Based Honeypots (Hybrid)**:
+  - `app/models/vm_image.py` — VMImageORM, schemas for golden image registry
+  - `app/services/vm_manager.py` — VM lifecycle via libvirt (deploy, stop, remove, status)
+  - `app/services/vm_image_registry.py` — golden image registration, COW cloning, cloud-init ISO generation
+  - `app/services/cloud_init.py` — Jinja2-based cloud-init user-data/meta-data generation
+  - `app/services/vm_agent_listener.py` — background task reading virtio-serial sockets from VM agents
+  - `app/routers/vm_images.py` — VM image CRUD API
+  - `cloud-init/` — Jinja2 templates for VM customization at boot
+  - `agent/` — standalone stealth agent for VM honeypots
+    - 5 monitors: auth (SSH logins), process (creation), file (modifications/downloads), network (/proc/net/tcp), command (shell children)
+    - Transport: virtio-serial primary (invisible to network tools), TCP fallback for dev
+    - Stealth: process name `systemd-journald-audit` via prctl, PyInstaller-compiled binary
+  - Deployment mode: `deployment_mode: "container" | "vm"` per honeypot
+  - Platform detection: auto-detects KVM/libvirt, falls back to container-only on Windows/Mac
+  - VM events feed into same EventORM → Enrichment → Correlation → Alert pipeline
 - **Real-time WebSocket Feeds**:
   - `app/core/event_bus.py` — in-process async pub/sub with wildcard channel support
   - `app/services/ws_manager.py` — WebSocket connection + subscription manager
