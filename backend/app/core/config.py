@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     campaign_check_interval: int = 30
     campaign_attacker_active_window: int = 3600  # 1 hour
 
+    # Multi-tenancy
+    default_tenant_name: str = "Default"
+    default_tenant_slug: str = "default"
+
     # VM honeypot settings
     vm_image_dir: str = "data/vm-images"
     vm_instance_dir: str = "data/vm-instances"
