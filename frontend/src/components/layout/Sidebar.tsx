@@ -9,6 +9,7 @@ import {
   FlaskConical,
   Radio,
   Settings2,
+  LayoutDashboard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -16,6 +17,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 
 const operationsNav = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/alerts", label: "Alerts", icon: AlertTriangle },
   { to: "/incidents", label: "Incidents", icon: Shield },
   { to: "/attackers", label: "Attackers", icon: Users },

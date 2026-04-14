@@ -16,6 +16,7 @@ import { SimulationsPage } from "@/pages/SimulationsPage";
 import { SimulationDetailPage } from "@/pages/SimulationDetailPage";
 import { SIEMPage } from "@/pages/SIEMPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { DashboardPage } from "@/pages/DashboardPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,6 +41,7 @@ function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/alerts" element={<AlertsPage />} />
               <Route path="/alerts/:id" element={<AlertDetailPage />} />
               <Route path="/incidents" element={<IncidentsPage />} />
@@ -53,7 +55,7 @@ function App() {
               <Route path="/simulations/:id" element={<SimulationDetailPage />} />
               <Route path="/siem" element={<SIEMPage />} />
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/" element={<Navigate to="/alerts" replace />} />
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
             </Route>
           </Routes>
         </AuthProvider>
