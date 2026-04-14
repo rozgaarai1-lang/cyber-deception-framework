@@ -10,6 +10,11 @@ services:
       - DEBUG=false
     volumes:
       - backend-data:/app/backend/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   frontend:
     build:
@@ -18,7 +23,17 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+
+  demo-seed:
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+    command: ["--base-url", "http://backend:8000"]
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   backend-data:
