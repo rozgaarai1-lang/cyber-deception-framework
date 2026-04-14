@@ -22,6 +22,7 @@ from app.routers import forensics
 from app.routers import hardening
 from app.routers import vm_images
 from app.routers import ws
+from app.routers import campaigns
 from app.services.audit_logger import AuditLogger
 from app.services.escalation import EscalationManager
 from app.services.playbook_engine import PlaybookEngine
@@ -186,6 +187,21 @@ async def _refresh_threat_intel():
         await asyncio.sleep(settings.threat_intel_refresh_interval)
 
 
+async def _check_campaign_expirations():
+    from app.services.campaign_orchestrator import CampaignOrchestrator
+    from app.services.credential_manager import CredentialManager
+    from unittest.mock import AsyncMock
+    while True:
+        try:
+            async with async_session_factory() as db:
+                cred_mgr = CredentialManager(db)
+                orchestrator = CampaignOrchestrator(db, AsyncMock(), cred_mgr)
+                await orchestrator.check_expirations()
+        except Exception:
+            pass
+        await asyncio.sleep(settings.campaign_check_interval)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
@@ -200,7 +216,9 @@ async def lifespan(app: FastAPI):
     log_collect_task = asyncio.create_task(_collect_honeypot_logs())
     threat_intel_task = asyncio.create_task(_refresh_threat_intel())
     vm_listener_task = asyncio.create_task(listen_vm_agents(async_session_factory))
+    campaign_task = asyncio.create_task(_check_campaign_expirations())
     yield
+    campaign_task.cancel()
     vm_listener_task.cancel()
     poll_task.cancel()
     timeout_task.cancel()
@@ -241,4 +259,5 @@ app.include_router(simulations.router, prefix="/api")
 app.include_router(forensics.router, prefix="/api")
 app.include_router(hardening.router, prefix="/api")
 app.include_router(vm_images.router, prefix="/api")
+app.include_router(campaigns.router, prefix="/api")
 app.include_router(ws.router)
