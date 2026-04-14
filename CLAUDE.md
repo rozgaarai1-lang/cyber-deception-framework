@@ -125,6 +125,15 @@ Monorepo with three main components:
   - Deployment mode: `deployment_mode: "container" | "vm"` per honeypot
   - Platform detection: auto-detects KVM/libvirt, falls back to container-only on Windows/Mac
   - VM events feed into same EventORM → Enrichment → Correlation → Alert pipeline
+- **Deception Orchestration**:
+  - `app/models/campaign.py` — DeceptionCampaignORM with lifecycle tracking, breadcrumb chain, TTL/cooldown
+  - `app/services/campaign_orchestrator.py` — deploy, extend breadcrumbs, teardown, TTL management
+  - `app/services/campaign_templates.py` — 3 built-in templates (lateral_movement_trap, apt_engagement, rapid_response)
+  - `app/routers/campaigns.py` — campaign lifecycle API (list, create, pause, resume, teardown, templates)
+  - Auto-triggers from correlation engine matches in event ingestion pipeline
+  - Dynamic breadcrumb trails extend as attackers engage campaign honeypots
+  - ML-recommended honeypot placement via existing recommender model
+  - TTL-based lifecycle with incident-linked extension and cooldown teardown
 - **Real-time WebSocket Feeds**:
   - `app/core/event_bus.py` — in-process async pub/sub with wildcard channel support
   - `app/services/ws_manager.py` — WebSocket connection + subscription manager
