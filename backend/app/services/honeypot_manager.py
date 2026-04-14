@@ -85,8 +85,15 @@ class HoneypotManager:
             }
             environment.update(hardening_config.environment)
 
-        all_volumes = dict(getattr(config, 'volumes', {}) or {})
-        all_volumes.update(extra_volumes)
+        raw_volumes = dict(getattr(config, 'volumes', {}) or {})
+        raw_volumes.update(extra_volumes)
+        # Convert simple "name: /path" to Docker SDK format
+        all_volumes = {}
+        for vol_name, mount_path in raw_volumes.items():
+            if isinstance(mount_path, str):
+                all_volumes[vol_name] = {"bind": mount_path, "mode": "rw"}
+            else:
+                all_volumes[vol_name] = mount_path
 
         container = await asyncio.to_thread(
             partial(
