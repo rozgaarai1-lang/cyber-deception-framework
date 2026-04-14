@@ -49,6 +49,15 @@ class ArtifactGenerator:
         self._generate_proc_dynamic_updater(root, template, profile["uptime_days"])
         self._generate_docker_leak_removal(root)
         self._generate_sysctl_conf(root, template)
+        self._generate_traffic_simulator(root, template)
+        self._generate_log_grower(root, template, hostname)
+
+        # --- Level 3 artifacts (APT-grade deception depth) ---
+        from app.services.app_data_seeder import AppDataSeeder
+        from app.services.human_artifacts import HumanArtifactGenerator
+        AppDataSeeder().seed(root, profile, template)
+        HumanArtifactGenerator().generate(root, human_users, hostname)
+
         self._generate_init_wrapper(root, template, profile["uptime_days"])
 
         return root
@@ -809,6 +818,153 @@ fi
         apply_lines.append("")
         (scripts_dir / "apply-sysctl.sh").write_text("\n".join(apply_lines), encoding="utf-8", newline="\n")
 
+    def _generate_traffic_simulator(self, root: Path, template: dict) -> None:
+        """Generate background script that simulates realistic inter-service network traffic."""
+        scripts_dir = root / "opt" / "cdf"
+        scripts_dir.mkdir(parents=True, exist_ok=True)
+
+        script = '''#!/bin/bash
+# CDF Traffic Simulator — generates organic network activity
+# Simulates: HTTP health checks, DNS lookups, NTP sync, apt update checks
+
+INTERNAL_HOSTS=("db-primary.internal" "redis-01.internal" "monitoring.internal" "api-gateway.internal" "ldap.internal")
+EXTERNAL_HOSTS=("archive.ubuntu.com" "security.ubuntu.com" "ntp.ubuntu.com")
+
+simulate_http() {
+    HOST=${INTERNAL_HOSTS[$((RANDOM % ${#INTERNAL_HOSTS[@]}))]}
+    PORT=$((8080 + RANDOM % 20))
+    # Use /dev/tcp if available, else curl/wget
+    if command -v curl >/dev/null 2>&1; then
+        curl -s -o /dev/null --connect-timeout 2 "http://${HOST}:${PORT}/health" 2>/dev/null || true
+    elif [ -e /dev/tcp ]; then
+        (echo -e "GET /health HTTP/1.1\\r\\nHost: ${HOST}\\r\\n\\r\\n" > /dev/tcp/${HOST}/${PORT}) 2>/dev/null || true
+    fi
+}
+
+simulate_dns() {
+    HOST=${INTERNAL_HOSTS[$((RANDOM % ${#INTERNAL_HOSTS[@]}))]}
+    nslookup "$HOST" >/dev/null 2>&1 || host "$HOST" >/dev/null 2>&1 || true
+}
+
+simulate_ntp() {
+    ntpdate -q ntp.ubuntu.com >/dev/null 2>&1 || true
+}
+
+simulate_apt_check() {
+    # Simulate apt checking for updates (doesn't actually update)
+    apt-get -qq --print-uris update >/dev/null 2>&1 || true
+}
+
+while true; do
+    ACTION=$((RANDOM % 100))
+    if [ $ACTION -lt 40 ]; then
+        simulate_http
+    elif [ $ACTION -lt 70 ]; then
+        simulate_dns
+    elif [ $ACTION -lt 85 ]; then
+        simulate_ntp
+    else
+        simulate_apt_check
+    fi
+    # Random interval: 5-120 seconds (organic, not clockwork)
+    DELAY=$((5 + RANDOM % 115))
+    sleep $DELAY
+done
+'''
+        _write(scripts_dir / "traffic-simulator.sh", script)
+
+    def _generate_log_grower(self, root: Path, template: dict, hostname: str) -> None:
+        """Generate background script that continuously appends realistic log entries."""
+        scripts_dir = root / "opt" / "cdf"
+        scripts_dir.mkdir(parents=True, exist_ok=True)
+
+        script = '''#!/bin/bash
+# CDF Log Grower — organic log accumulation
+# Appends realistic syslog and auth.log entries at random intervals
+
+HOSTNAME="$1"
+[ -z "$HOSTNAME" ] && HOSTNAME=$(hostname)
+
+SERVICES=("systemd" "sshd" "CRON" "systemd-logind" "kernel" "dbus-daemon")
+SYSLOG_MSGS=(
+    "Started Session {SID} of user admin."
+    "Finished Daily apt download activities."
+    "Starting Cleanup of Temporary Directories..."
+    "Finished Cleanup of Temporary Directories."
+    "Started Daily man-db regeneration."
+    "systemd-resolved[{PID}]: Server returned error NXDOMAIN"
+    "Started Run anacron jobs."
+    "Finished Run anacron jobs."
+    "Starting Rotate log files..."
+    "Finished Rotate log files."
+    "UFW BLOCK IN=eth0 OUT= SRC=10.0.{R1}.{R2} DST=10.0.1.1"
+    "session closed for user admin"
+    "New session {SID} of user {USER}."
+    "Removed session {SID}."
+)
+
+AUTH_MSGS=(
+    "Accepted publickey for {USER} from 10.0.{R1}.{R2} port {PORT} ssh2"
+    "pam_unix(sshd:session): session opened for user {USER}(uid={UID}) by (uid=0)"
+    "pam_unix(sshd:session): session closed for user {USER}"
+    "Received disconnect from 10.0.{R1}.{R2} port {PORT}:11: disconnected by user"
+    "sshd[{PID}]: Connection closed by authenticating user {USER} 10.0.{R1}.{R2} port {PORT}"
+)
+
+USERS=("admin" "jsmith" "mchen" "devops" "root")
+
+random_replace() {
+    local msg="$1"
+    local sid=$((RANDOM % 9000 + 1000))
+    local pid=$((RANDOM % 9000 + 100))
+    local r1=$((RANDOM % 10 + 1))
+    local r2=$((RANDOM % 254 + 1))
+    local port=$((RANDOM % 25000 + 40000))
+    local user=${USERS[$((RANDOM % ${#USERS[@]}))]}
+    local uid=$((RANDOM % 1000 + 1000))
+    msg=${msg//\\{SID\\}/$sid}
+    msg=${msg//\\{PID\\}/$pid}
+    msg=${msg//\\{R1\\}/$r1}
+    msg=${msg//\\{R2\\}/$r2}
+    msg=${msg//\\{PORT\\}/$port}
+    msg=${msg//\\{USER\\}/$user}
+    msg=${msg//\\{UID\\}/$uid}
+    echo "$msg"
+}
+
+append_syslog() {
+    local logfile="/var/log/syslog"
+    [ -f /var/log/messages ] && logfile="/var/log/messages"
+    local svc=${SERVICES[$((RANDOM % ${#SERVICES[@]}))]}
+    local pid=$((RANDOM % 9000 + 100))
+    local msg_template=${SYSLOG_MSGS[$((RANDOM % ${#SYSLOG_MSGS[@]}))]}
+    local msg=$(random_replace "$msg_template")
+    local ts=$(date "+%b %d %H:%M:%S")
+    echo "${ts} ${HOSTNAME} ${svc}[${pid}]: ${msg}" >> "$logfile" 2>/dev/null || true
+}
+
+append_auth() {
+    local msg_template=${AUTH_MSGS[$((RANDOM % ${#AUTH_MSGS[@]}))]}
+    local msg=$(random_replace "$msg_template")
+    local pid=$((RANDOM % 9000 + 1000))
+    local ts=$(date "+%b %d %H:%M:%S")
+    echo "${ts} ${HOSTNAME} sshd[${pid}]: ${msg}" >> /var/log/auth.log 2>/dev/null || true
+}
+
+while true; do
+    # 70% syslog, 30% auth
+    if [ $((RANDOM % 100)) -lt 70 ]; then
+        append_syslog
+    else
+        append_auth
+    fi
+    # Random interval: 10-300 seconds
+    DELAY=$((10 + RANDOM % 290))
+    sleep $DELAY
+done
+'''
+        _write(scripts_dir / "log-grower.sh", script)
+
     def _generate_init_wrapper(self, root: Path, template: dict, uptime_days: int = 30) -> None:
         """Generate the master init wrapper that orchestrates all hardening at container start."""
         stubs = template.get("stub_processes", ["cron", "rsyslogd"])
@@ -871,6 +1027,18 @@ if [ -f /opt/cdf/proc-updater.sh ]; then
     chmod +x /opt/cdf/proc-updater.sh 2>/dev/null || true
     /opt/cdf/proc-updater.sh &
     PROC_UPDATER_PID=$!
+fi 2>/dev/null || true
+
+# ===== Phase 5b: Start traffic simulator =====
+if [ -f /opt/cdf/traffic-simulator.sh ]; then
+    chmod +x /opt/cdf/traffic-simulator.sh 2>/dev/null || true
+    /opt/cdf/traffic-simulator.sh &
+fi 2>/dev/null || true
+
+# ===== Phase 5c: Start log grower =====
+if [ -f /opt/cdf/log-grower.sh ]; then
+    chmod +x /opt/cdf/log-grower.sh 2>/dev/null || true
+    /opt/cdf/log-grower.sh "$(cat /etc/hostname 2>/dev/null || hostname)" &
 fi 2>/dev/null || true
 
 # ===== Phase 6: Set environment =====

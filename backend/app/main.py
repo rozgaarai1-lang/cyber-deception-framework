@@ -80,6 +80,7 @@ async def _dispatch_pending_alerts():
     from app.services.siem.dispatch_router import DispatchRouter
     from app.models.enrichment import AlertORM
     from sqlalchemy import select
+    import random as _random
     while True:
         try:
             async with async_session_factory() as db:
@@ -90,6 +91,13 @@ async def _dispatch_pending_alerts():
                 if alerts_list:
                     router = DispatchRouter(db)
                     for alert in alerts_list:
+                        # Simulate human SOC response time (APT evasion)
+                        if settings.alert_delay_min_seconds > 0:
+                            delay = _random.randint(
+                                settings.alert_delay_min_seconds,
+                                max(settings.alert_delay_min_seconds, settings.alert_delay_max_seconds),
+                            )
+                            await asyncio.sleep(delay)
                         await router.dispatch(alert, None)
         except Exception:
             pass

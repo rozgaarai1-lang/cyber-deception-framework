@@ -51,6 +51,9 @@ class Settings(BaseSettings):
 
     # Alert settings
     alert_dedup_window_seconds: int = 300
+    # Alert response delay (simulate human SOC response time)
+    alert_delay_min_seconds: int = 0
+    alert_delay_max_seconds: int = 0
     alert_auto_escalation_threshold: int = 3
 
     # SIEM settings
