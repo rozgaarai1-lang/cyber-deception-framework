@@ -23,9 +23,11 @@ class AuthService:
     def verify_password(self, plain: str, hashed: str) -> bool:
         return bcrypt.checkpw(plain.encode(), hashed.encode())
 
-    def create_access_token(self, user_id: str, role: str) -> str:
+    def create_access_token(self, user_id: str, role: str, tenant_id: str | None = None) -> str:
         expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_access_token_expire_minutes)
         payload = {"sub": user_id, "role": role, "type": "access", "exp": expire}
+        if tenant_id:
+            payload["tenant_id"] = tenant_id
         return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
     def create_refresh_token(self, user_id: str) -> str:
@@ -70,6 +72,18 @@ class AuthService:
         return result.scalar_one_or_none()
 
     async def seed_default_admin(self) -> None:
+        from app.models.tenant import TenantORM
+        result = await self.db.execute(select(TenantORM).limit(1))
+        if result.scalar_one_or_none() is None:
+            tenant = TenantORM(
+                id=str(uuid.uuid4()), name=settings.default_tenant_name,
+                slug=settings.default_tenant_slug, enabled=True,
+                created_at=datetime.now(timezone.utc),
+            )
+            self.db.add(tenant)
+            await self.db.commit()
+            logger.info(f"Default tenant '{settings.default_tenant_slug}' created")
+
         result = await self.db.execute(select(UserORM).limit(1))
         if result.scalar_one_or_none() is not None:
             return
@@ -77,8 +91,9 @@ class AuthService:
             id=str(uuid.uuid4()), username=settings.default_admin_username,
             email="admin@cdf.local",
             hashed_password=self.hash_password(settings.default_admin_password),
-            role="commander", is_active=True, created_at=datetime.now(timezone.utc),
+            role="superadmin", is_active=True, tenant_id=None,
+            created_at=datetime.now(timezone.utc),
         )
         self.db.add(admin)
         await self.db.commit()
-        logger.warning("Default admin account created — change password immediately")
+        logger.warning("Default superadmin account created — change password immediately")

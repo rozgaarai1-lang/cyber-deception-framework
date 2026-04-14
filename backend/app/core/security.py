@@ -12,6 +12,7 @@ class CurrentUser:
     id: str
     username: str
     role: str
+    tenant_id: str | None = None
 
 
 def has_role(user_role: str, required_role: str) -> bool:
@@ -32,7 +33,7 @@ async def get_current_user(
         if payload and payload.get("type") == "access":
             user = await svc.get_user_by_id(payload["sub"])
             if user and user.is_active:
-                return CurrentUser(id=user.id, username=user.username, role=user.role)
+                return CurrentUser(id=user.id, username=user.username, role=user.role, tenant_id=user.tenant_id)
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     # Try API key
@@ -42,7 +43,7 @@ async def get_current_user(
         key_svc = APIKeyService(db)
         key_orm = await key_svc.validate(api_key)
         if key_orm:
-            return CurrentUser(id=f"apikey:{key_orm.id}", username=f"key:{key_orm.name}", role=key_orm.role)
+            return CurrentUser(id=f"apikey:{key_orm.id}", username=f"key:{key_orm.name}", role=key_orm.role, tenant_id=key_orm.tenant_id)
         raise HTTPException(status_code=401, detail="Invalid API key")
 
     raise HTTPException(status_code=401, detail="Authentication required")
@@ -52,5 +53,13 @@ def require_role(minimum_role: str):
     async def _check(current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
         if not has_role(current_user.role, minimum_role):
             raise HTTPException(status_code=403, detail=f"Requires {minimum_role} role or higher")
+        return current_user
+    return _check
+
+
+def require_superadmin():
+    async def _check(current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+        if current_user.role != "superadmin":
+            raise HTTPException(status_code=403, detail="Superadmin access required")
         return current_user
     return _check

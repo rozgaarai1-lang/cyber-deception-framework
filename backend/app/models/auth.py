@@ -6,8 +6,8 @@ from sqlalchemy import Boolean, Column, DateTime, String
 
 from app.models.database import Base
 
-VALID_ROLES = {"viewer", "analyst", "responder", "commander"}
-ROLE_HIERARCHY = {"viewer": 0, "analyst": 1, "responder": 2, "commander": 3}
+VALID_ROLES = {"viewer", "analyst", "responder", "commander", "superadmin"}
+ROLE_HIERARCHY = {"viewer": 0, "analyst": 1, "responder": 2, "commander": 3, "superadmin": 4}
 
 
 # --- SQLAlchemy ORM Models ---
@@ -23,6 +23,7 @@ class UserORM(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     last_login_at = Column(DateTime, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 class APIKeyORM(Base):
@@ -37,6 +38,7 @@ class APIKeyORM(Base):
     created_by = Column(String, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     last_used_at = Column(DateTime, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 # --- Pydantic Schemas ---
@@ -49,6 +51,7 @@ class UserResponse(PydanticBase):
     is_active: bool
     created_at: datetime
     last_login_at: datetime | None
+    tenant_id: str | None = None
 
     model_config = {"from_attributes": True}
 
