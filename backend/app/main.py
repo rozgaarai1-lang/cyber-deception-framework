@@ -23,6 +23,7 @@ from app.routers import hardening
 from app.routers import vm_images
 from app.routers import ws
 from app.routers import campaigns
+from app.routers import tenants
 from app.services.audit_logger import AuditLogger
 from app.services.escalation import EscalationManager
 from app.services.playbook_engine import PlaybookEngine
@@ -260,4 +261,5 @@ app.include_router(forensics.router, prefix="/api")
 app.include_router(hardening.router, prefix="/api")
 app.include_router(vm_images.router, prefix="/api")
 app.include_router(campaigns.router, prefix="/api")
+app.include_router(tenants.router, prefix="/api")
 app.include_router(ws.router)
