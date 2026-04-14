@@ -4,10 +4,9 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.enrichment import (
     AlertORM,
     SIEMConnectorConfigORM,
@@ -21,7 +20,7 @@ router = APIRouter(prefix="/siem", tags=["siem"])
 
 
 @router.get("/connectors", response_model=list[SIEMConnectorResponse])
-async def list_connectors(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def list_connectors(db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(
         select(SIEMConnectorConfigORM).order_by(SIEMConnectorConfigORM.created_at.desc())
     )
@@ -29,7 +28,7 @@ async def list_connectors(db: AsyncSession = Depends(get_db), _: CurrentUser = D
 
 
 @router.post("/connectors", response_model=SIEMConnectorResponse, status_code=201)
-async def create_connector(body: SIEMConnectorCreate, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
+async def create_connector(body: SIEMConnectorCreate, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("commander"))):
     connector = SIEMConnectorConfigORM(
         id=str(uuid.uuid4()),
         name=body.name,
@@ -47,7 +46,7 @@ async def create_connector(body: SIEMConnectorCreate, db: AsyncSession = Depends
 
 @router.put("/connectors/{connector_id}", response_model=SIEMConnectorResponse)
 async def update_connector(
-    connector_id: str, body: SIEMConnectorUpdate, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander")),
+    connector_id: str, body: SIEMConnectorUpdate, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(
         select(SIEMConnectorConfigORM).where(SIEMConnectorConfigORM.id == connector_id)
@@ -68,7 +67,7 @@ async def update_connector(
 
 
 @router.delete("/connectors/{connector_id}", status_code=204)
-async def delete_connector(connector_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
+async def delete_connector(connector_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("commander"))):
     result = await db.execute(
         select(SIEMConnectorConfigORM).where(SIEMConnectorConfigORM.id == connector_id)
     )
@@ -80,7 +79,7 @@ async def delete_connector(connector_id: str, db: AsyncSession = Depends(get_db)
 
 
 @router.get("/connectors/{connector_id}/health")
-async def check_connector_health(connector_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
+async def check_connector_health(connector_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("commander"))):
     result = await db.execute(
         select(SIEMConnectorConfigORM).where(SIEMConnectorConfigORM.id == connector_id)
     )
@@ -103,7 +102,7 @@ async def check_connector_health(connector_id: str, db: AsyncSession = Depends(g
 
 
 @router.post("/connectors/{connector_id}/test")
-async def test_connector(connector_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
+async def test_connector(connector_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("commander"))):
     result = await db.execute(
         select(SIEMConnectorConfigORM).where(SIEMConnectorConfigORM.id == connector_id)
     )

@@ -2,7 +2,6 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import CurrentUser, require_role
@@ -11,7 +10,7 @@ from app.models.containment import (
     FirewallRuleORM, FirewallRuleResponse, ReleaseRequest,
     SinkholeEntryORM, SinkholeEntryResponse,
 )
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.services.audit_logger import AuditLogger
 from app.services.containment_manager import ContainmentManager
 from app.services.iptables_manager import IptablesManager
@@ -19,14 +18,14 @@ from app.services.iptables_manager import IptablesManager
 router = APIRouter(prefix="/containment", tags=["containment"])
 
 
-def _get_manager(db: AsyncSession) -> ContainmentManager:
+def _get_manager(db) -> ContainmentManager:
     ipt = IptablesManager()
     logger = AuditLogger(db, Path(settings.audit_log_file))
     return ContainmentManager(db, ipt, logger)
 
 
 @router.get("", response_model=list[ContainmentResponse])
-async def list_containments(status: str | None = None, containment_type: str | None = None, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def list_containments(status: str | None = None, containment_type: str | None = None, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     query = select(ContainmentRecordORM).order_by(ContainmentRecordORM.created_at.desc())
     if status:
         query = query.where(ContainmentRecordORM.status == status)
@@ -37,7 +36,7 @@ async def list_containments(status: str | None = None, containment_type: str | N
 
 
 @router.get("/{containment_id}", response_model=ContainmentDetailResponse)
-async def get_containment(containment_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def get_containment(containment_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     manager = _get_manager(db)
     detail = await manager.get_detail(containment_id)
     if not detail:
@@ -50,7 +49,7 @@ async def get_containment(containment_id: str, db: AsyncSession = Depends(get_db
 
 
 @router.post("/{containment_id}/release", response_model=ContainmentResponse)
-async def release_containment(containment_id: str, request: ReleaseRequest, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("responder"))):
+async def release_containment(containment_id: str, request: ReleaseRequest, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("responder"))):
     manager = _get_manager(db)
     try:
         record = await manager.release(containment_id, reason=request.reason)
@@ -60,7 +59,7 @@ async def release_containment(containment_id: str, request: ReleaseRequest, db: 
 
 
 @router.post("/flush", status_code=200)
-async def flush_all(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
+async def flush_all(db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("commander"))):
     manager = _get_manager(db)
     count = await manager.flush_all()
     return {"flushed": count, "status": "all containments released"}

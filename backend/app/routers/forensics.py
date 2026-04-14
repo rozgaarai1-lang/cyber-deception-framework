@@ -5,10 +5,9 @@ import re
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.forensics import ForensicArtifactORM, ForensicArtifactResponse, SessionTimelineEntry
 from app.services.forensic_service import ForensicService
 
@@ -26,7 +25,7 @@ def _sanitize_filename(name: str) -> str:
 @router.get("/timeline/{attacker_id}", response_model=list[SessionTimelineEntry])
 async def get_timeline(
     attacker_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     svc = ForensicService(db)
@@ -37,7 +36,7 @@ async def get_timeline(
 async def get_session_timeline(
     attacker_id: str,
     session_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     svc = ForensicService(db)
@@ -48,7 +47,7 @@ async def get_session_timeline(
 async def list_artifacts(
     attacker_id: str | None = Query(None),
     honeypot_id: str | None = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     svc = ForensicService(db)
@@ -59,7 +58,7 @@ async def list_artifacts(
 @router.get("/artifacts/{sha256}", response_model=ForensicArtifactResponse)
 async def get_artifact(
     sha256: str = Path(pattern=SHA256_PATTERN),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("analyst")),
 ):
     result = await db.execute(
@@ -74,7 +73,7 @@ async def get_artifact(
 @router.get("/artifacts/{sha256}/download")
 async def download_artifact(
     sha256: str = Path(pattern=SHA256_PATTERN),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("analyst")),
 ):
     result = await db.execute(
@@ -99,7 +98,7 @@ async def download_artifact(
 @router.post("/artifacts/{sha256}/analyze", response_model=ForensicArtifactResponse)
 async def analyze_artifact(
     sha256: str = Path(pattern=SHA256_PATTERN),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("responder")),
 ):
     result = await db.execute(

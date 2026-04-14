@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.campaign import (
     CampaignCreate,
@@ -14,7 +13,7 @@ from app.models.campaign import (
     CampaignTeardownRequest,
     DeceptionCampaignORM,
 )
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.services.campaign_orchestrator import CampaignOrchestrator
 from app.services.campaign_templates import get_template, list_templates
 from app.services.credential_manager import CredentialManager
@@ -27,7 +26,7 @@ async def list_campaigns(
     status: str | None = None,
     attacker_id: str | None = None,
     incident_id: str | None = None,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
 ):
     query = select(DeceptionCampaignORM).order_by(DeceptionCampaignORM.created_at.desc())
     if status:
@@ -46,7 +45,7 @@ async def get_templates():
 
 
 @router.get("/{campaign_id}", response_model=CampaignResponse)
-async def get_campaign(campaign_id: str, db: AsyncSession = Depends(get_db)):
+async def get_campaign(campaign_id: str, db=Depends(get_tenant_db)):
     result = await db.execute(
         select(DeceptionCampaignORM).where(DeceptionCampaignORM.id == campaign_id)
     )
@@ -57,7 +56,7 @@ async def get_campaign(campaign_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("", response_model=CampaignResponse, status_code=201)
-async def create_campaign(body: CampaignCreate, db: AsyncSession = Depends(get_db)):
+async def create_campaign(body: CampaignCreate, db=Depends(get_tenant_db)):
     template = get_template(body.template_id)
     if template is None:
         raise HTTPException(status_code=400, detail=f"Unknown template: {body.template_id}")
@@ -84,7 +83,7 @@ async def create_campaign(body: CampaignCreate, db: AsyncSession = Depends(get_d
 async def pause_campaign(
     campaign_id: str,
     body: CampaignPauseRequest,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
 ):
     result = await db.execute(
         select(DeceptionCampaignORM).where(DeceptionCampaignORM.id == campaign_id)
@@ -103,7 +102,7 @@ async def pause_campaign(
 async def resume_campaign(
     campaign_id: str,
     body: CampaignPauseRequest,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
 ):
     result = await db.execute(
         select(DeceptionCampaignORM).where(DeceptionCampaignORM.id == campaign_id)
@@ -122,7 +121,7 @@ async def resume_campaign(
 async def teardown_campaign(
     campaign_id: str,
     body: CampaignTeardownRequest,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
 ):
     honeypot_manager = AsyncMock()
     honeypot_manager.stop.return_value = None

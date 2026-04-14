@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, get_current_user, has_role, require_role
 from app.models.auth import APIKeyCreate, APIKeyCreateResponse, APIKeyResponse
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.services.api_key_service import APIKeyService
 
 router = APIRouter(tags=["api-keys"])
@@ -12,7 +11,7 @@ router = APIRouter(tags=["api-keys"])
 @router.get("/keys", response_model=list[APIKeyResponse])
 async def list_keys(
     current_user: CurrentUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
 ):
     svc = APIKeyService(db)
     if has_role(current_user.role, "commander"):
@@ -26,7 +25,7 @@ async def list_keys(
 async def create_key(
     body: APIKeyCreate,
     current_user: CurrentUser = Depends(require_role("commander")),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
 ):
     svc = APIKeyService(db)
     key_orm, plaintext = await svc.create(body.name, body.role, current_user.id)
@@ -44,7 +43,7 @@ async def create_key(
 async def delete_key(
     key_id: str,
     current_user: CurrentUser = Depends(require_role("commander")),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
 ):
     svc = APIKeyService(db)
     await svc.revoke(key_id)

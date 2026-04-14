@@ -3,10 +3,9 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.enrichment import (
     AcknowledgeRequest,
     AlertORM,
@@ -25,7 +24,7 @@ async def list_alerts(
     severity: str | None = None,
     attacker_id: str | None = None,
     incident_id: str | None = None,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     query = select(AlertORM).order_by(AlertORM.created_at.desc())
@@ -42,7 +41,7 @@ async def list_alerts(
 
 
 @router.get("/{alert_id}", response_model=AlertResponse)
-async def get_alert(alert_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def get_alert(alert_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(select(AlertORM).where(AlertORM.id == alert_id))
     alert = result.scalar_one_or_none()
     if not alert:
@@ -52,7 +51,7 @@ async def get_alert(alert_id: str, db: AsyncSession = Depends(get_db), _: Curren
 
 @router.post("/{alert_id}/acknowledge", response_model=AlertResponse)
 async def acknowledge_alert(
-    alert_id: str, body: AcknowledgeRequest, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("analyst")),
+    alert_id: str, body: AcknowledgeRequest, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("analyst")),
 ):
     result = await db.execute(select(AlertORM).where(AlertORM.id == alert_id))
     alert = result.scalar_one_or_none()
@@ -67,7 +66,7 @@ async def acknowledge_alert(
 
 @router.post("/{alert_id}/resolve", response_model=AlertResponse)
 async def resolve_alert(
-    alert_id: str, body: ResolveAlertRequest, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("analyst")),
+    alert_id: str, body: ResolveAlertRequest, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("analyst")),
 ):
     result = await db.execute(select(AlertORM).where(AlertORM.id == alert_id))
     alert = result.scalar_one_or_none()
@@ -82,7 +81,7 @@ async def resolve_alert(
 
 @router.post("/{alert_id}/false-positive", response_model=AlertResponse)
 async def mark_false_positive(
-    alert_id: str, body: AcknowledgeRequest, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("analyst")),
+    alert_id: str, body: AcknowledgeRequest, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("analyst")),
 ):
     result = await db.execute(select(AlertORM).where(AlertORM.id == alert_id))
     alert = result.scalar_one_or_none()
@@ -104,7 +103,7 @@ async def mark_false_positive(
 
 @router.post("/{alert_id}/suppress", response_model=AlertResponse)
 async def suppress_alert(
-    alert_id: str, body: SuppressRequest, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("analyst")),
+    alert_id: str, body: SuppressRequest, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("analyst")),
 ):
     result = await db.execute(select(AlertORM).where(AlertORM.id == alert_id))
     alert = result.scalar_one_or_none()

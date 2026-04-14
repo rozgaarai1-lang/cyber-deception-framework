@@ -1,9 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.vm_image import (
     VMImageCreate,
     VMImageORM,
@@ -17,7 +16,7 @@ router = APIRouter(prefix="/vm-images", tags=["vm-images"])
 
 @router.get("", response_model=list[VMImageResponse])
 async def list_images(
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     result = await db.execute(select(VMImageORM))
@@ -27,7 +26,7 @@ async def list_images(
 @router.get("/{image_id}", response_model=VMImageResponse)
 async def get_image(
     image_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     result = await db.execute(
@@ -42,7 +41,7 @@ async def get_image(
 @router.post("", response_model=VMImageResponse, status_code=201)
 async def register_image(
     request: VMImageCreate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     registry = VMImageRegistry(db)
@@ -59,7 +58,7 @@ async def register_image(
 async def update_image(
     image_id: str,
     request: VMImageUpdate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(
@@ -90,7 +89,7 @@ async def update_image(
 @router.delete("/{image_id}", status_code=204)
 async def delete_image(
     image_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(

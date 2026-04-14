@@ -2,10 +2,9 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.honeypot import (
     FingerprintProfileCreate,
     FingerprintProfileORM,
@@ -19,7 +18,7 @@ router = APIRouter(prefix="/fingerprints", tags=["fingerprints"])
 @router.get("", response_model=list[FingerprintProfileResponse])
 async def list_fingerprint_profiles(
     service_type: str | None = None,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     stmt = select(FingerprintProfileORM)
@@ -30,7 +29,7 @@ async def list_fingerprint_profiles(
 
 
 @router.get("/{profile_id}", response_model=FingerprintProfileResponse)
-async def get_fingerprint_profile(profile_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def get_fingerprint_profile(profile_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(
         select(FingerprintProfileORM).where(FingerprintProfileORM.id == profile_id)
     )
@@ -43,7 +42,7 @@ async def get_fingerprint_profile(profile_id: str, db: AsyncSession = Depends(ge
 @router.post("", response_model=FingerprintProfileResponse, status_code=201)
 async def create_fingerprint_profile(
     request: FingerprintProfileCreate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     profile = FingerprintProfileORM(
@@ -61,7 +60,7 @@ async def create_fingerprint_profile(
 async def update_fingerprint_profile(
     profile_id: str,
     request: FingerprintProfileUpdate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(
@@ -82,7 +81,7 @@ async def update_fingerprint_profile(
 @router.delete("/{profile_id}", status_code=204)
 async def delete_fingerprint_profile(
     profile_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(

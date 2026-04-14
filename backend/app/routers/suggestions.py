@@ -5,11 +5,10 @@ import docker
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.honeypot import (
     DeploymentSuggestionORM,
     HoneypotResponse,
@@ -26,7 +25,7 @@ def get_docker_client() -> docker.DockerClient:
 
 
 @router.post("/generate", response_model=list[SuggestionResponse], status_code=201)
-async def generate_suggestions(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("commander"))):
+async def generate_suggestions(db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("commander"))):
     from app.models.enrichment import AttackerProfileORM
     import json as json_mod
 
@@ -122,7 +121,7 @@ async def generate_suggestions(db: AsyncSession = Depends(get_db), _: CurrentUse
 @router.get("", response_model=list[SuggestionResponse])
 async def list_suggestions(
     status: str | None = None,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     query = select(DeploymentSuggestionORM)
@@ -135,7 +134,7 @@ async def list_suggestions(
 @router.post("/{suggestion_id}/approve", response_model=dict)
 async def approve_suggestion(
     suggestion_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("responder")),
 ):
@@ -170,7 +169,7 @@ async def approve_suggestion(
 @router.post("/{suggestion_id}/reject", response_model=SuggestionResponse)
 async def reject_suggestion(
     suggestion_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("responder")),
 ):
     result = await db.execute(

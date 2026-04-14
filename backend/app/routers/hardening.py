@@ -2,10 +2,9 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.hardening import (
     HardeningProfileCreate,
     HardeningProfileORM,
@@ -19,7 +18,7 @@ router = APIRouter(prefix="/hardening-profiles", tags=["hardening"])
 
 @router.get("", response_model=list[HardeningProfileResponse])
 async def list_hardening_profiles(
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     result = await db.execute(select(HardeningProfileORM))
@@ -36,7 +35,7 @@ async def list_os_templates(
 @router.get("/{profile_id}", response_model=HardeningProfileResponse)
 async def get_hardening_profile(
     profile_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     result = await db.execute(
@@ -51,7 +50,7 @@ async def get_hardening_profile(
 @router.post("", response_model=HardeningProfileResponse, status_code=201)
 async def create_hardening_profile(
     request: HardeningProfileCreate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     profile = HardeningProfileORM(
@@ -74,7 +73,7 @@ async def create_hardening_profile(
 async def update_hardening_profile(
     profile_id: str,
     request: HardeningProfileUpdate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(
@@ -105,7 +104,7 @@ async def update_hardening_profile(
 @router.delete("/{profile_id}", status_code=204)
 async def delete_hardening_profile(
     profile_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(

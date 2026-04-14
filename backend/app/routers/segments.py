@@ -1,10 +1,9 @@
 import docker
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.honeypot import (
     HoneypotORM,
     HoneypotResponse,
@@ -24,7 +23,7 @@ def get_docker_client() -> docker.DockerClient:
 @router.post("", response_model=SegmentResponse, status_code=201)
 async def create_segment(
     segment: SegmentCreate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("responder")),
 ):
@@ -47,7 +46,7 @@ async def create_segment(
 
 
 @router.get("", response_model=list[SegmentResponse])
-async def list_segments(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def list_segments(db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(select(SegmentORM))
     segments = result.scalars().all()
 
@@ -67,7 +66,7 @@ async def list_segments(db: AsyncSession = Depends(get_db), _: CurrentUser = Dep
 
 
 @router.get("/{segment_id}", response_model=dict)
-async def get_segment(segment_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def get_segment(segment_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(select(SegmentORM).where(SegmentORM.id == segment_id))
     seg = result.scalar_one_or_none()
     if not seg:
@@ -87,7 +86,7 @@ async def get_segment(segment_id: str, db: AsyncSession = Depends(get_db), _: Cu
 @router.delete("/{segment_id}", status_code=204)
 async def delete_segment(
     segment_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("responder")),
 ):

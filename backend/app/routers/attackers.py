@@ -3,10 +3,9 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.enrichment import (
     AcknowledgeRequest,
     AttackerNoteRequest,
@@ -23,7 +22,7 @@ router = APIRouter(prefix="/attackers", tags=["attackers"])
 @router.get("", response_model=list[AttackerProfileResponse])
 async def list_attackers(
     sort_by: str = "last_seen",
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     column = getattr(AttackerProfileORM, sort_by, AttackerProfileORM.last_seen)
@@ -33,7 +32,7 @@ async def list_attackers(
 
 
 @router.get("/{attacker_id}", response_model=AttackerProfileResponse)
-async def get_attacker(attacker_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def get_attacker(attacker_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(
         select(AttackerProfileORM).where(AttackerProfileORM.id == attacker_id)
     )
@@ -44,7 +43,7 @@ async def get_attacker(attacker_id: str, db: AsyncSession = Depends(get_db), _: 
 
 
 @router.get("/{attacker_id}/sessions", response_model=list[AttackerSessionResponse])
-async def list_attacker_sessions(attacker_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def list_attacker_sessions(attacker_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     # Verify attacker exists
     result = await db.execute(
         select(AttackerProfileORM).where(AttackerProfileORM.id == attacker_id)
@@ -62,7 +61,7 @@ async def list_attacker_sessions(attacker_id: str, db: AsyncSession = Depends(ge
 
 @router.post("/{attacker_id}/notes", response_model=AttackerProfileResponse)
 async def add_attacker_note(
-    attacker_id: str, body: AttackerNoteRequest, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("analyst")),
+    attacker_id: str, body: AttackerNoteRequest, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("analyst")),
 ):
     result = await db.execute(
         select(AttackerProfileORM).where(AttackerProfileORM.id == attacker_id)
@@ -79,7 +78,7 @@ async def add_attacker_note(
 
 @router.post("/{attacker_id}/false-positive", response_model=AttackerProfileResponse)
 async def mark_attacker_false_positive(
-    attacker_id: str, body: AcknowledgeRequest, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("analyst")),
+    attacker_id: str, body: AcknowledgeRequest, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("analyst")),
 ):
     result = await db.execute(
         select(AttackerProfileORM).where(AttackerProfileORM.id == attacker_id)
@@ -95,7 +94,7 @@ async def mark_attacker_false_positive(
 @router.post("/{attacker_id}/refresh-intel", response_model=AttackerProfileResponse)
 async def refresh_intel(
     attacker_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("responder")),
 ):
     result = await db.execute(

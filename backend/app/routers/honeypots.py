@@ -1,10 +1,9 @@
 import docker
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.honeypot import (
     HoneypotCreate,
     HoneypotLogEntryORM,
@@ -26,7 +25,7 @@ def get_docker_client() -> docker.DockerClient:
 @router.post("", response_model=HoneypotResponse, status_code=201)
 async def deploy_honeypot(
     request: HoneypotCreate,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("responder")),
 ):
@@ -61,13 +60,13 @@ async def deploy_honeypot(
 
 
 @router.get("", response_model=list[HoneypotResponse])
-async def list_honeypots(db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def list_honeypots(db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(select(HoneypotORM))
     return [HoneypotResponse.model_validate(h) for h in result.scalars().all()]
 
 
 @router.get("/{honeypot_id}", response_model=HoneypotResponse)
-async def get_honeypot(honeypot_id: str, db: AsyncSession = Depends(get_db), _: CurrentUser = Depends(require_role("viewer"))):
+async def get_honeypot(honeypot_id: str, db=Depends(get_tenant_db), _: CurrentUser = Depends(require_role("viewer"))):
     result = await db.execute(
         select(HoneypotORM).where(HoneypotORM.id == honeypot_id)
     )
@@ -81,7 +80,7 @@ async def get_honeypot(honeypot_id: str, db: AsyncSession = Depends(get_db), _: 
 async def get_honeypot_logs(
     honeypot_id: str,
     tail: int = 100,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
@@ -96,7 +95,7 @@ async def get_honeypot_logs(
 @router.post("/{honeypot_id}/stop", response_model=HoneypotResponse)
 async def stop_honeypot(
     honeypot_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("responder")),
 ):
@@ -123,7 +122,7 @@ async def stop_honeypot(
 @router.delete("/{honeypot_id}", status_code=204)
 async def remove_honeypot(
     honeypot_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     docker_client: docker.DockerClient = Depends(get_docker_client),
     _: CurrentUser = Depends(require_role("responder")),
 ):
@@ -152,7 +151,7 @@ async def get_parsed_logs(
     event_type: str | None = Query(None),
     source_ip: str | None = Query(None),
     limit: int = Query(100, ge=1, le=1000),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     stmt = select(HoneypotLogEntryORM).where(
@@ -170,7 +169,7 @@ async def get_parsed_logs(
 @router.get("/{honeypot_id}/logs/parsed/stats", response_model=LogStatsResponse)
 async def get_parsed_log_stats(
     honeypot_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     _: CurrentUser = Depends(require_role("viewer")),
 ):
     base = select(HoneypotLogEntryORM).where(

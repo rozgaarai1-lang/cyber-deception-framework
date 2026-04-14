@@ -7,10 +7,9 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, delete
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, require_role
-from app.models.database import get_db
+from app.core.tenant_db import get_tenant_db
 from app.models.simulation import (
     SimulationRunORM,
     SimulationResultORM,
@@ -25,7 +24,7 @@ router = APIRouter(tags=["simulations"])
 @router.post("/simulations", status_code=201, response_model=SimulationRunResponse)
 async def create_simulation(
     body: dict,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     user: CurrentUser = Depends(require_role("responder")),
 ):
     mode = body.get("mode")
@@ -80,7 +79,7 @@ async def create_simulation(
 
 @router.get("/simulations", response_model=list[SimulationRunResponse])
 async def list_simulations(
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     user: CurrentUser = Depends(require_role("viewer")),
 ):
     result = await db.execute(
@@ -93,7 +92,7 @@ async def list_simulations(
 @router.get("/simulations/{run_id}", response_model=SimulationRunResponse)
 async def get_simulation(
     run_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     user: CurrentUser = Depends(require_role("viewer")),
 ):
     result = await db.execute(
@@ -109,7 +108,7 @@ async def get_simulation(
 async def get_simulation_results(
     run_id: str,
     result_type: Optional[str] = Query(None),
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     user: CurrentUser = Depends(require_role("viewer")),
 ):
     # Verify run exists
@@ -132,7 +131,7 @@ async def get_simulation_results(
 @router.delete("/simulations/{run_id}", status_code=204)
 async def delete_simulation(
     run_id: str,
-    db: AsyncSession = Depends(get_db),
+    db=Depends(get_tenant_db),
     user: CurrentUser = Depends(require_role("commander")),
 ):
     result = await db.execute(
