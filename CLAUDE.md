@@ -140,6 +140,18 @@ Monorepo with three main components:
   - `app/routers/ws.py` — WebSocket endpoint at `/ws?token=<jwt>`
   - 6 channels: alerts, incidents, attackers, honeypot:{id}, events, containment
   - JWT authentication on connect, channel-based subscriptions, 30s heartbeat
+- **Multi-Tenancy**:
+  - `app/models/tenant.py` — TenantORM with slug-based identification
+  - `app/core/tenant_db.py` — TenantDB scoped session wrapper with automatic tenant_id filtering and insertion
+  - `app/core/security.py` — CurrentUser carries tenant_id from JWT; `get_current_user`, `require_role`, `require_superadmin` dependencies
+  - `app/routers/tenants.py` — tenant CRUD (superadmin-only)
+  - `app/routers/auth.py` — login, refresh, register (commander-only), password change
+  - `app/routers/users.py` — user management CRUD (commander-only)
+  - `app/routers/api_keys.py` — API key management
+  - Row-level isolation: all 24 operational models have `tenant_id` column; TENANT_SCOPED_MODELS auto-filter per tenant, TENANT_TIERED_MODELS allow global + tenant-owned
+  - 22 routers migrated to `get_tenant_db` dependency; 4 exempt (auth, tenants, health, ws)
+  - Superadmin role (tenant_id=None) bypasses scoping for cross-tenant access
+  - 4-tier role hierarchy: viewer < analyst < responder < commander; superadmin above all
 - **Run**: `cd backend && poetry run uvicorn app.main:app --reload --port 8000`
 - **Test**: `cd backend && poetry run pytest`
 - **Requires**: Docker daemon running for honeypot deployment
