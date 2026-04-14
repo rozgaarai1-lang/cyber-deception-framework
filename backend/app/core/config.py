@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     # Forensics settings
     artifacts_dir: str = "data/artifacts"
 
+    # Campaign settings
+    campaign_check_interval: int = 30
+    campaign_attacker_active_window: int = 3600  # 1 hour
+
     # VM honeypot settings
     vm_image_dir: str = "data/vm-images"
     vm_instance_dir: str = "data/vm-instances"
