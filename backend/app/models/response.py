@@ -22,6 +22,7 @@ class EventORM(Base):
     payload = Column(String, nullable=False, default="{}")
     processed = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class ApprovalRequestORM(Base):
@@ -41,6 +42,7 @@ class ApprovalRequestORM(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     expires_at = Column(DateTime, nullable=False)
     resolved_at = Column(DateTime, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 class AuditLogORM(Base):
@@ -56,6 +58,7 @@ class AuditLogORM(Base):
     details = Column(String, nullable=False, default="{}")
     previous_hash = Column(String, nullable=False)
     entry_hash = Column(String, nullable=False)
+    tenant_id = Column(String, nullable=True)
 
 
 class EventCreate(PydanticBase):

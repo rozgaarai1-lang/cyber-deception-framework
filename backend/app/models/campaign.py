@@ -44,6 +44,7 @@ class DeceptionCampaignORM(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     completed_at = Column(DateTime, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 # --- Pydantic Response Schema ---

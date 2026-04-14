@@ -17,6 +17,7 @@ class SegmentORM(Base):
     network_id = Column(String, nullable=True)
     subnet = Column(String, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class HoneypotORM(Base):
@@ -37,6 +38,7 @@ class HoneypotORM(Base):
     last_log_offset = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     stopped_at = Column(DateTime, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 class DeploymentSuggestionORM(Base):
@@ -50,6 +52,7 @@ class DeploymentSuggestionORM(Base):
     status = Column(String, nullable=False, default="pending")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     reviewed_at = Column(DateTime, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 class FingerprintProfileORM(Base):
@@ -60,6 +63,7 @@ class FingerprintProfileORM(Base):
     service_type = Column(String, nullable=False)
     config = Column(String, nullable=False, default="{}")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class CredentialBaitORM(Base):
@@ -74,6 +78,7 @@ class CredentialBaitORM(Base):
     last_used_at = Column(DateTime, nullable=True)
     last_used_by_ip = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 # --- Pydantic Schemas (API request/response) ---
@@ -209,6 +214,7 @@ class DecoyServiceORM(Base):
     container_id = Column(String, nullable=True)
     status = Column(String, nullable=False, default="pending")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class DecoyServiceResponse(PydanticBase):
@@ -241,6 +247,7 @@ class HoneypotLogEntryORM(Base):
     details = Column(String, nullable=False, default="{}")
     event_generated = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class HoneypotLogEntryResponse(PydanticBase):

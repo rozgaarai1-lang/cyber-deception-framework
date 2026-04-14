@@ -55,6 +55,7 @@ class AttackerProfileORM(Base):
     is_known_malicious = Column(Boolean, nullable=False, default=False)
     false_positive = Column(Boolean, nullable=False, default=False)
     notes = Column(String, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 class AttackerSessionORM(Base):
@@ -68,6 +69,7 @@ class AttackerSessionORM(Base):
     techniques_observed = Column(String, nullable=False, default="[]")
     interaction_depth = Column(String, nullable=False, default="shallow")
     deception_awareness_score = Column(Float, nullable=False, default=0.0)
+    tenant_id = Column(String, nullable=True)
 
 
 class AlertORM(Base):
@@ -87,6 +89,7 @@ class AlertORM(Base):
     acknowledged_by = Column(String, nullable=True)
     resolved_by = Column(String, nullable=True)
     suppressed_until = Column(DateTime, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 class IncidentORM(Base):
@@ -103,6 +106,7 @@ class IncidentORM(Base):
     resolution_notes = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class SIEMConnectorConfigORM(Base):
@@ -116,6 +120,7 @@ class SIEMConnectorConfigORM(Base):
     error_count = Column(Integer, nullable=False, default=0)
     last_success_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 # --- Pydantic Response Schemas ---

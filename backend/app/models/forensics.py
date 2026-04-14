@@ -26,6 +26,7 @@ class ForensicArtifactORM(Base):
     storage_path = Column(String, nullable=False)
     captured_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     vt_result = Column(String, nullable=True)
+    tenant_id = Column(String, nullable=True)
 
 
 # --- Pydantic Schemas ---

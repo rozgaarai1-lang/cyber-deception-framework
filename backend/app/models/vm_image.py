@@ -19,6 +19,7 @@ class VMImageORM(Base):
     vcpus = Column(Integer, nullable=False, default=1)
     memory_mb = Column(Integer, nullable=False, default=1024)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class VMImageResponse(PydanticBase):

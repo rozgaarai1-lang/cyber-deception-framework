@@ -21,6 +21,7 @@ class ContainmentRecordORM(Base):
     release_reason = Column(String, nullable=True)
     details = Column(String, nullable=False, default="{}")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class FirewallRuleORM(Base):
@@ -32,6 +33,7 @@ class FirewallRuleORM(Base):
     direction = Column(String, nullable=False)
     active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class SinkholeEntryORM(Base):
@@ -43,6 +45,7 @@ class SinkholeEntryORM(Base):
     sinkhole_ip = Column(String, nullable=False)
     active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class ContainmentResponse(PydanticBase):

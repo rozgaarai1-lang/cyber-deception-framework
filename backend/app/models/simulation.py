@@ -31,6 +31,7 @@ class SimulationRunORM(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     completed_at = Column(DateTime, nullable=True)
     summary = Column(String, nullable=False, default="{}")
+    tenant_id = Column(String, nullable=True)
 
 
 class SimulationResultORM(Base):

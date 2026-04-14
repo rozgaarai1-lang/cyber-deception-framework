@@ -34,6 +34,7 @@ class HardeningProfileORM(Base):
     timezone = Column(String, nullable=False, default="America/New_York")
     extra_config = Column(String, nullable=False, default="{}")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    tenant_id = Column(String, nullable=True)
 
 
 class HardeningProfileResponse(PydanticBase):
