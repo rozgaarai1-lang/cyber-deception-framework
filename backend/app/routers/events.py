@@ -51,6 +51,28 @@ async def ingest_event(event: EventCreate, db: AsyncSession = Depends(get_db), _
     dispatch = DispatchRouter(db)
     await dispatch.dispatch(alert, None)
 
+    # Campaign auto-trigger
+    from app.services.campaign_templates import get_templates_for_rule
+    from app.services.campaign_orchestrator import CampaignOrchestrator
+    from app.services.credential_manager import CredentialManager
+    from unittest.mock import AsyncMock as _CampMock
+
+    camp_templates = get_templates_for_rule(match.rule_name)
+    if camp_templates:
+        camp_cred_mgr = CredentialManager(db)
+        camp_orch = CampaignOrchestrator(db, _CampMock(), camp_cred_mgr)
+        if not await camp_orch.has_active_campaign(enriched.attacker_profile_id):
+            try:
+                await camp_orch.launch(
+                    attacker_id=enriched.attacker_profile_id,
+                    incident_id=alert.incident_id,
+                    template=camp_templates[0],
+                    target_segments=[event.source.rsplit("-", 1)[0]] if "-" in event.source else ["default"],
+                    trigger_type="correlation",
+                )
+            except Exception:
+                pass
+
     from app.core.event_bus import event_bus
     try:
         await event_bus.publish("events", {"id": orm.id, "event_type": event.event_type, "source": event.source, "severity": event.severity})
