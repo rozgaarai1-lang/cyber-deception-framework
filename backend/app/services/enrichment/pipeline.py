@@ -162,7 +162,7 @@ class EnrichmentPipeline:
         return session
 
     async def enrich(self, event: dict) -> EnrichmentResult:
-        src_ip = event.get("source_ip", "0.0.0.0")
+        src_ip = event.get("source_ip") or event.get("source", "0.0.0.0")
 
         # Upsert profile
         profile = await self._get_or_create_profile(src_ip)
