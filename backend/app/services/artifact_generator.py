@@ -7,8 +7,11 @@ dynamic /proc, systemctl wrappers, Docker leak removal, and network tuning.
 
 from __future__ import annotations
 
+import gzip
+import os
 import random
 import struct
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -59,6 +62,10 @@ class ArtifactGenerator:
         HumanArtifactGenerator().generate(root, human_users, hostname)
 
         self._generate_init_wrapper(root, template, profile["uptime_days"])
+
+        # --- Realism finishing touches ---
+        self._generate_logrotate(root, hostname)
+        self._age_filesystem(root, profile["uptime_days"])
 
         return root
 
@@ -835,34 +842,28 @@ fi
         scripts_dir.mkdir(parents=True, exist_ok=True)
 
         script = '''#!/bin/bash
-# Traffic simulator — generates organic network activity
-# Simulates: HTTP health checks, DNS lookups, NTP sync, apt update checks
-
-INTERNAL_HOSTS=("db-primary.internal" "redis-01.internal" "monitoring.internal" "api-gateway.internal" "ldap.internal")
-EXTERNAL_HOSTS=("archive.ubuntu.com" "security.ubuntu.com" "ntp.ubuntu.com")
+# Background traffic generator — simulates organic system activity
 
 simulate_http() {
-    HOST=${INTERNAL_HOSTS[$((RANDOM % ${#INTERNAL_HOSTS[@]}))]}
-    PORT=$((8080 + RANDOM % 20))
-    # Use /dev/tcp if available, else curl/wget
+    # Hit localhost on common ports — at least the honeypot's own port will respond
+    PORT=$((RANDOM % 3 == 0 ? 80 : (RANDOM % 2 == 0 ? 443 : 8080)))
     if command -v curl >/dev/null 2>&1; then
-        curl -s -o /dev/null --connect-timeout 2 "http://${HOST}:${PORT}/health" 2>/dev/null || true
-    elif [ -e /dev/tcp ]; then
-        (echo -e "GET /health HTTP/1.1\\r\\nHost: ${HOST}\\r\\n\\r\\n" > /dev/tcp/${HOST}/${PORT}) 2>/dev/null || true
+        curl -s -o /dev/null --connect-timeout 1 "http://127.0.0.1:${PORT}/health" 2>/dev/null || true
     fi
 }
 
 simulate_dns() {
-    HOST=${INTERNAL_HOSTS[$((RANDOM % ${#INTERNAL_HOSTS[@]}))]}
-    nslookup "$HOST" >/dev/null 2>&1 || host "$HOST" >/dev/null 2>&1 || true
+    # Real DNS lookups against actual domains — these resolve normally
+    DOMAINS=("archive.ubuntu.com" "security.ubuntu.com" "pool.ntp.org" "dns.google")
+    DOMAIN=${DOMAINS[$((RANDOM % ${#DOMAINS[@]}))]}
+    nslookup "$DOMAIN" >/dev/null 2>&1 || host "$DOMAIN" >/dev/null 2>&1 || true
 }
 
 simulate_ntp() {
-    ntpdate -q ntp.ubuntu.com >/dev/null 2>&1 || true
+    ntpdate -q pool.ntp.org >/dev/null 2>&1 || true
 }
 
 simulate_apt_check() {
-    # Simulate apt checking for updates (doesn't actually update)
     apt-get -qq --print-uris update >/dev/null 2>&1 || true
 }
 
@@ -877,8 +878,7 @@ while true; do
     else
         simulate_apt_check
     fi
-    # Random interval: 5-120 seconds (organic, not clockwork)
-    DELAY=$((5 + RANDOM % 115))
+    DELAY=$((30 + RANDOM % 180))
     sleep $DELAY
 done
 '''
@@ -1067,3 +1067,93 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 exec "$@"
 '''
         (root / ".sys-init.sh").write_text(script, encoding="utf-8", newline="\n")
+
+    # ----------------------------------------------------------------
+    # Realism: file timestamp aging & log rotation
+    # ----------------------------------------------------------------
+
+    def _age_filesystem(self, root: Path, uptime_days: int = 30) -> None:
+        """Set realistic file modification times across all generated artifacts."""
+        now = time.time()
+        boot_time = now - (uptime_days * 86400)
+        install_time = boot_time - (random.randint(30, 180) * 86400)  # installed 1-6 months before boot
+
+        # System config files — set near install time
+        system_files = {
+            "passwd", "shadow", "group", "hostname", "os-release",
+            "hosts", "resolv.conf", "nsswitch.conf", "machine-id",
+        }
+
+        for dirpath, dirnames, filenames in os.walk(root):
+            dir_path = Path(dirpath)
+            rel = dir_path.relative_to(root)
+
+            for fname in filenames:
+                fpath = dir_path / fname
+                rel_file = str(rel / fname)
+
+                if fname in system_files or rel_file.startswith("etc"):
+                    # System files: near install time with slight variation
+                    mtime = install_time + random.randint(0, 86400 * 7)
+                elif "log" in rel_file or rel_file.startswith("var/log"):
+                    # Log files: recent, within uptime window
+                    mtime = boot_time + random.randint(0, int(now - boot_time - 3600))
+                elif ".bash_history" in fname or ".gitconfig" in fname:
+                    # User activity: spread across uptime
+                    mtime = boot_time + random.randint(86400, int(now - boot_time))
+                else:
+                    # Everything else: between install and now
+                    mtime = install_time + random.randint(0, int(now - install_time - 3600))
+
+                atime = mtime + random.randint(0, 86400)  # accessed slightly after modified
+                try:
+                    os.utime(fpath, (min(atime, now), min(mtime, now)))
+                except OSError:
+                    pass
+
+            # Directories get mtime of their oldest child
+            try:
+                dir_mtime = install_time + random.randint(0, 86400 * 14)
+                os.utime(dirpath, (dir_mtime + 3600, dir_mtime))
+            except OSError:
+                pass
+
+    def _generate_logrotate(self, root: Path, hostname: str) -> None:
+        """Generate logrotate configuration and rotated log archives."""
+        logrotate_dir = root / "etc" / "logrotate.d"
+        logrotate_dir.mkdir(parents=True, exist_ok=True)
+
+        rsyslog_conf = """/var/log/syslog
+/var/log/auth.log
+/var/log/kern.log
+{
+    rotate 4
+    weekly
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    postrotate
+        /usr/lib/rsyslog/rsyslog-rotate
+    endscript
+}
+"""
+        (logrotate_dir / "rsyslog").write_text(rsyslog_conf, encoding="utf-8", newline="\n")
+
+        log_dir = root / "var" / "log"
+        log_dir.mkdir(parents=True, exist_ok=True)
+
+        # Create .1 rotated logs with older timestamps and .2.gz compressed archives
+        for log_name in ["syslog", "auth.log", "kern.log"]:
+            # .1 file (last rotation, uncompressed)
+            rotated = log_dir / f"{log_name}.1"
+            rotated.write_text(
+                f"# Rotated log - older entries for {hostname}\n",
+                encoding="utf-8", newline="\n",
+            )
+
+            # .2.gz file (older rotation, compressed)
+            gz_path = log_dir / f"{log_name}.2.gz"
+            with gzip.open(gz_path, "wb") as f:
+                f.write(f"# Archived log rotation for {hostname}\n".encode())
