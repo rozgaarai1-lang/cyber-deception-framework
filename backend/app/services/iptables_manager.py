@@ -55,3 +55,62 @@ class IptablesManager:
             if line.strip():
                 rules.append(line.strip())
         return rules
+
+    async def setup_egress_rules(self, container_ip: str) -> list[str]:
+        """Apply egress filtering to prevent honeypot containers from being used as attack launchpads.
+
+        Allows: DNS (53), NTP (123), established connections, ICMP
+        Blocks: everything else outbound from the container IP
+        """
+        rules: list[str] = []
+
+        # Allow DNS resolution (needed for realistic traffic simulator)
+        rule = f"-s {container_ip} -p udp --dport 53 -j ACCEPT"
+        await self.add_rule(rule)
+        rules.append(rule)
+
+        # Allow NTP (needed for time sync simulation)
+        rule = f"-s {container_ip} -p udp --dport 123 -j ACCEPT"
+        await self.add_rule(rule)
+        rules.append(rule)
+
+        # Allow established/related connections (responses to inbound attacker traffic)
+        rule = f"-s {container_ip} -m state --state ESTABLISHED,RELATED -j ACCEPT"
+        await self.add_rule(rule)
+        rules.append(rule)
+
+        # Allow ICMP (ping responses expected)
+        rule = f"-s {container_ip} -p icmp -j ACCEPT"
+        await self.add_rule(rule)
+        rules.append(rule)
+
+        # Allow localhost communication
+        rule = f"-s {container_ip} -d 127.0.0.0/8 -j ACCEPT"
+        await self.add_rule(rule)
+        rules.append(rule)
+
+        # Block all other outbound from this container
+        rule = f"-s {container_ip} -j DROP"
+        await self.add_rule(rule)
+        rules.append(rule)
+
+        return rules
+
+    async def remove_egress_rules(self, container_ip: str) -> None:
+        """Remove egress rules for a container (on stop/remove)."""
+        _, stdout, _ = await self._run(
+            "iptables", "-L", self.CHAIN, "--line-numbers", "-n",
+            ignore_errors=True,
+        )
+        lines_to_delete: list[int] = []
+        for line in stdout.strip().split("\n"):
+            if container_ip in line:
+                parts = line.split()
+                if parts and parts[0].isdigit():
+                    lines_to_delete.append(int(parts[0]))
+        # Delete in reverse order so line numbers stay valid
+        for line_num in sorted(lines_to_delete, reverse=True):
+            await self._run(
+                "iptables", "-D", self.CHAIN, str(line_num),
+                ignore_errors=True,
+            )
