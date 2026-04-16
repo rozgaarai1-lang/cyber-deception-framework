@@ -32,6 +32,12 @@ def test_no_cdf_in_artifact_scripts():
             assert "/opt/cdf" not in block, f"{method_name} still references /opt/cdf"
 
 
+def test_no_latest_tags():
+    from app.services.container_configs import CONTAINER_CONFIGS
+    for name, config in CONTAINER_CONFIGS.items():
+        assert ":latest" not in config.image, f"{name} still uses :latest tag"
+
+
 def test_no_cdf_in_agent_config_paths():
     from agent import agent
     source = inspect.getsource(agent)
