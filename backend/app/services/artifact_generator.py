@@ -777,6 +777,17 @@ if [ -f /.sys-cgroup ]; then
     mount --bind /.sys-cgroup /proc/self/cgroup 2>/dev/null || true
 fi
 
+# Mask /proc/self/mountinfo to hide overlay filesystem
+if [ -f /.sys-mountinfo ]; then
+    mount --bind /.sys-mountinfo /proc/self/mountinfo 2>/dev/null || true
+fi
+
+# Mask /proc/1/environ to hide container env vars
+CLEAN_ENV=$(printf 'LANG=en_US.UTF-8\x00PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\x00HOME=/root\x00TERM=xterm-256color\x00')
+echo -n "$CLEAN_ENV" > /tmp/.clean-environ
+mount --bind /tmp/.clean-environ /proc/1/environ 2>/dev/null || true
+rm -f /tmp/.clean-environ
+
 # Block cloud metadata endpoint
 iptables -A OUTPUT -d 169.254.169.254 -j DROP 2>/dev/null || true
 ip6tables -A OUTPUT -d fd00::169:254:169:254 -j DROP 2>/dev/null || true
