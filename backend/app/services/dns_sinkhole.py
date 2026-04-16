@@ -1,6 +1,9 @@
 import asyncio
+import logging
 import socket
 import struct
+
+logger = logging.getLogger(__name__)
 
 
 class DNSSinkhole:
@@ -85,8 +88,8 @@ class DNSSinkhole:
                 response = await loop.run_in_executor(None, lambda: sock.recv(4096))
                 sock.close()
                 send_func(response, addr)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.error("DNS sinkhole error: %s", e)
 
     async def start(self) -> None:
         loop = asyncio.get_event_loop()

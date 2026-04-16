@@ -77,8 +77,14 @@ class ContainmentManager:
         return record
 
     async def release(self, containment_id, reason="manual"):
-        result = await self.db.execute(select(ContainmentRecordORM).where(ContainmentRecordORM.id == containment_id))
-        record = result.scalar_one()
+        result = await self.db.execute(
+            select(ContainmentRecordORM)
+            .where(ContainmentRecordORM.id == containment_id)
+            .with_for_update()
+        )
+        record = result.scalar_one_or_none()
+        if record is None or record.status != "active":
+            return None  # Already released or doesn't exist
         fw_result = await self.db.execute(select(FirewallRuleORM).where(FirewallRuleORM.containment_id == containment_id, FirewallRuleORM.active == True))
         for rule in fw_result.scalars().all():
             if record.containment_type == "dns_sinkhole":

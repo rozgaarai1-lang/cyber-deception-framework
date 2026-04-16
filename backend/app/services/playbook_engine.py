@@ -18,6 +18,22 @@ class PlaybookEngine:
         self.playbooks_dir = playbooks_dir or Path(settings.playbooks_dir)
         self.playbooks: dict[str, dict] = {}
 
+    def _validate_playbook(self, pb: dict) -> bool:
+        """Validate playbook has required fields with correct types."""
+        required = {"id", "name", "trigger", "actions"}
+        if not isinstance(pb, dict) or not required.issubset(pb.keys()):
+            return False
+        trigger = pb.get("trigger", {})
+        if not isinstance(trigger, dict) or "event_type" not in trigger:
+            return False
+        actions = pb.get("actions", [])
+        if not isinstance(actions, list):
+            return False
+        for action in actions:
+            if not isinstance(action, dict) or "type" not in action:
+                return False
+        return True
+
     def load_playbooks(self):
         self.playbooks.clear()
         if not self.playbooks_dir.exists():
@@ -25,7 +41,7 @@ class PlaybookEngine:
         for path in self.playbooks_dir.glob("*.yml"):
             with open(path) as f:
                 pb = yaml.safe_load(f)
-            if pb and "id" in pb:
+            if pb and "id" in pb and self._validate_playbook(pb):
                 self.playbooks[pb["id"]] = pb
 
     def _evaluate_condition(self, condition: dict, event: dict) -> bool:
