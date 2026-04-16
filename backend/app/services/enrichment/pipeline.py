@@ -185,6 +185,39 @@ class EnrichmentPipeline:
         # Compute threat score
         threat_score = self._compute_threat_score(fragments, profile)
 
+        # ML-enhanced scoring
+        from app.services.ml_client import ml_client
+
+        # Anomaly detection on the event
+        anomaly_result = await ml_client.predict_anomaly({
+            "source_ip": src_ip,
+            "event_type": event.get("event_type", ""),
+            "severity": event.get("severity", "low"),
+            "payload": event.get("payload", {}),
+        })
+
+        # Threat classification on the attacker profile
+        existing_ttps = json.loads(profile.ttps) if profile.ttps else []
+        threat_result = await ml_client.predict_threat({
+            "ip": src_ip,
+            "total_events": profile.total_events,
+            "threat_score": threat_score,
+            "ttps_count": len(existing_ttps),
+            "is_known_malicious": profile.is_known_malicious,
+        })
+
+        # Boost threat score if ML detects anomaly or APT
+        if anomaly_result.get("is_anomaly"):
+            threat_score = min(threat_score + 0.15, 1.0)
+        if threat_result.get("class") == "apt":
+            threat_score = min(threat_score + 0.2, 1.0)
+        elif threat_result.get("class") == "intermediate":
+            threat_score = min(threat_score + 0.1, 1.0)
+
+        # Add ML results to fragments
+        fragments.append(EnrichmentFragment("ml_anomaly", anomaly_result))
+        fragments.append(EnrichmentFragment("ml_threat", threat_result))
+
         # Update profile
         now = datetime.now(timezone.utc)
         profile.last_seen = now
