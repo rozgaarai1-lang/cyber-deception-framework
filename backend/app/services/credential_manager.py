@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import uuid
 from datetime import datetime, timezone
 
@@ -64,3 +66,60 @@ class CredentialManager:
     async def list_all(self) -> list[CredentialBaitORM]:
         result = await self.db.execute(select(CredentialBaitORM))
         return list(result.scalars().all())
+
+    async def build_injection_env(self, bait_ids: list[str]) -> dict[str, str]:
+        """Build environment variables for injecting credential baits into a honeypot container."""
+        if not bait_ids:
+            return {}
+
+        env: dict[str, str] = {}
+        idx = 0
+        for bait_id in bait_ids:
+            result = await self.db.execute(
+                select(CredentialBaitORM).where(CredentialBaitORM.id == bait_id)
+            )
+            bait = result.scalar_one_or_none()
+            if bait is None:
+                continue
+            env[f"HONEYPOT_CRED_{idx}_USER"] = bait.username
+            env[f"HONEYPOT_CRED_{idx}_PASS"] = bait.password
+            env[f"HONEYPOT_CRED_{idx}_SVC"] = bait.service_type
+            idx += 1
+
+        if idx > 0:
+            env["HONEYPOT_CRED_COUNT"] = str(idx)
+        return env
+
+    async def generate_authorized_keys(self, bait_ids: list[str]) -> str:
+        """Generate an authorized_keys file for SSH credential baits using deterministic fake keys."""
+        lines: list[str] = []
+        for bait_id in bait_ids:
+            result = await self.db.execute(
+                select(CredentialBaitORM).where(CredentialBaitORM.id == bait_id)
+            )
+            bait = result.scalar_one_or_none()
+            if bait is None:
+                continue
+            if bait.service_type != "ssh":
+                continue
+            key_material = f"{bait.username}:{bait.password}"
+            hash_hex = hashlib.sha256(key_material.encode()).hexdigest()
+            lines.append(f"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA{hash_hex[:40]} {bait.username}@workstation")
+        return "\n".join(lines)
+
+    async def generate_htpasswd(self, bait_ids: list[str]) -> str:
+        """Generate an Apache htpasswd file for HTTP credential baits."""
+        lines: list[str] = []
+        for bait_id in bait_ids:
+            result = await self.db.execute(
+                select(CredentialBaitORM).where(CredentialBaitORM.id == bait_id)
+            )
+            bait = result.scalar_one_or_none()
+            if bait is None:
+                continue
+            if bait.service_type != "http":
+                continue
+            sha1_hash = hashlib.sha1(bait.password.encode()).digest()
+            b64_hash = base64.b64encode(sha1_hash).decode()
+            lines.append(f"{bait.username}:{{SHA}}{b64_hash}")
+        return "\n".join(lines)

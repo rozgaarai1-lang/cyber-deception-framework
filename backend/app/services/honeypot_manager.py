@@ -65,6 +65,13 @@ class HoneypotManager:
                     env_key = f"CDF_{key.upper()}"
                     environment[env_key] = str(value) if not isinstance(value, str) else value
 
+        # Inject credential baits into honeypot
+        if credential_bait_ids:
+            from app.services.credential_manager import CredentialManager
+            cred_mgr = CredentialManager(self.db)
+            cred_env = await cred_mgr.build_injection_env(credential_bait_ids)
+            environment.update(cred_env)
+
         # Apply anti-fingerprinting hardening
         extra_volumes = {}
         extra_kwargs = {}
