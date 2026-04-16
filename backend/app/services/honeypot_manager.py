@@ -111,6 +111,9 @@ class HoneypotManager:
                 environment=environment,
                 ports={f"{config.internal_port}/tcp": host_port},
                 network=f"cdf-seg-{segment_id}",
+                security_opt=config.security_opt,
+                mem_limit=config.mem_limit,
+                cpu_shares=config.cpu_shares,
                 **({"volumes": all_volumes} if all_volumes else {}),
                 **extra_kwargs,
             )

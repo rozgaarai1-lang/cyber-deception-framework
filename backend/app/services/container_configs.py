@@ -9,6 +9,9 @@ class ContainerConfig:
     volumes: dict[str, str] = field(default_factory=dict)
     command: str | None = None
     description: str = ""
+    security_opt: list[str] = field(default_factory=lambda: ["no-new-privileges:true"])
+    mem_limit: str = "256m"
+    cpu_shares: int = 512
 
 
 CONTAINER_CONFIGS: dict[str, ContainerConfig] = {

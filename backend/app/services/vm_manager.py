@@ -86,6 +86,7 @@ def _build_domain_xml(
           <os>
             <type arch='x86_64' machine='pc-q35-8.2'>hvm</type>
             <boot dev='hd'/>
+            <smbios mode='sysinfo'/>
           </os>
           <features>
             <acpi/>
@@ -119,6 +120,20 @@ def _build_domain_xml(
               <target type='serial' port='0'/>
             </console>
           </devices>
+          <sysinfo type='smbios'>
+            <bios>
+              <entry name='vendor'>Dell Inc.</entry>
+              <entry name='version'>2.17.0</entry>
+              <entry name='date'>01/15/2024</entry>
+            </bios>
+            <system>
+              <entry name='manufacturer'>Dell Inc.</entry>
+              <entry name='product'>PowerEdge R640</entry>
+              <entry name='version'>Not Specified</entry>
+              <entry name='serial'>{uuid.uuid4().hex[:12].upper()}</entry>
+              <entry name='uuid'>{uuid.uuid4()}</entry>
+            </system>
+          </sysinfo>
         </domain>
     """)
     return xml
