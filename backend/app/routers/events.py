@@ -75,6 +75,35 @@ async def ingest_event(event: EventCreate, db=Depends(get_tenant_db), _: Current
     from app.core.event_bus import event_bus
     try:
         await event_bus.publish("events", {"id": orm.id, "event_type": event.event_type, "source": event.source, "severity": event.severity})
+        # Publish enrichment results to WebSocket channels
+        await event_bus.publish("attackers", {
+            "action": "updated",
+            "attacker_id": enriched.attacker_profile_id,
+            "ip": enriched.attacker_ip,
+            "threat_score": enriched.threat_score,
+        })
+        await event_bus.publish("alerts", {
+            "action": "created" if alert else "updated",
+            "alert_id": alert.id,
+            "title": alert.title,
+            "severity": alert.severity,
+            "attacker_id": alert.attacker_id,
+        })
+        if alert.incident_id:
+            await event_bus.publish("incidents", {
+                "action": "updated",
+                "incident_id": alert.incident_id,
+                "severity": alert.severity,
+            })
+        # Adaptive engagement
+        from app.services.engagement_adapter import EngagementAdapter
+        adapter = EngagementAdapter(db)
+        engagement = await adapter.evaluate(enriched.attacker_profile_id)
+        await event_bus.publish("attackers", {
+            "action": "engagement_updated",
+            "attacker_id": enriched.attacker_profile_id,
+            "engagement": engagement,
+        })
     except Exception:
         pass
 
