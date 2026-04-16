@@ -1,6 +1,7 @@
 """Main agent loop — orchestrates monitors and transports."""
 
 import time
+import random
 import logging
 
 from agent.stealth import set_process_name, set_argv
@@ -80,7 +81,7 @@ def run() -> None:
                     except Exception:
                         logger.exception("Transport send failed")
 
-        time.sleep(2)
+        time.sleep(random.randint(30, 120))
 
 
 if __name__ == "__main__":
