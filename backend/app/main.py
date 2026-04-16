@@ -29,6 +29,9 @@ from app.services.escalation import EscalationManager
 from app.services.playbook_engine import PlaybookEngine
 from app.services.vm_agent_listener import listen_vm_agents
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 async def _poll_events():
     from sqlalchemy import select
@@ -46,8 +49,8 @@ async def _poll_events():
                     await eng.process_event(event_dict)
                     event_orm.processed = True
                 await db.commit()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Background task _poll_events error: {e}", exc_info=True)
         await asyncio.sleep(settings.engine_poll_interval)
 
 
@@ -58,8 +61,8 @@ async def _check_approval_timeouts():
                 logger = AuditLogger(db, Path(settings.audit_log_file))
                 escalation = EscalationManager(db, logger)
                 await escalation.check_timeouts()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Background task _check_approval_timeouts error: {e}", exc_info=True)
         await asyncio.sleep(settings.approval_check_interval)
 
 
@@ -73,8 +76,8 @@ async def _check_containment_expirations():
                 logger = AuditLogger(db, Path(settings.audit_log_file))
                 cm = ContainmentManager(db, ipt, logger)
                 await cm.check_expirations()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Background task _check_containment_expirations error: {e}", exc_info=True)
         await asyncio.sleep(30)
 
 
@@ -101,8 +104,8 @@ async def _dispatch_pending_alerts():
                             )
                             await asyncio.sleep(delay)
                         await router.dispatch(alert, None)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Background task _dispatch_pending_alerts error: {e}", exc_info=True)
         await asyncio.sleep(settings.siem_dispatch_interval)
 
 
@@ -134,8 +137,8 @@ async def _auto_escalate_incidents():
                             incident.escalation_level = "critical"
                             incident.auto_escalated = True
                 await db.commit()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Background task _auto_escalate_incidents error: {e}", exc_info=True)
         await asyncio.sleep(settings.incident_escalation_interval)
 
 
@@ -148,8 +151,8 @@ async def _collect_honeypot_logs():
             async with async_session_factory() as db:
                 collector = LogCollector(db, docker_client)
                 await collector.collect_all()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Background task _collect_honeypot_logs error: {e}", exc_info=True)
         await asyncio.sleep(settings.log_collect_interval)
 
 
@@ -183,29 +186,32 @@ async def _refresh_threat_intel():
                         profile.known_threat_intel = json.dumps(new_intel)
                         profile.is_known_malicious = fragment.data.get("is_known_malicious", False)
                 await db.commit()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Background task _refresh_threat_intel error: {e}", exc_info=True)
         await asyncio.sleep(settings.threat_intel_refresh_interval)
 
 
 async def _check_campaign_expirations():
     from app.services.campaign_orchestrator import CampaignOrchestrator
     from app.services.credential_manager import CredentialManager
-    from unittest.mock import AsyncMock
     while True:
         try:
             async with async_session_factory() as db:
                 cred_mgr = CredentialManager(db)
-                orchestrator = CampaignOrchestrator(db, AsyncMock(), cred_mgr)
+                orchestrator = CampaignOrchestrator(db, None, cred_mgr)
                 await orchestrator.check_expirations()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Background task _check_campaign_expirations error: {e}", exc_info=True)
         await asyncio.sleep(settings.campaign_check_interval)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
+    if settings.jwt_secret_key == "CHANGE-ME-IN-PRODUCTION-use-a-real-secret-key":
+        logging.getLogger(__name__).warning(
+            "JWT_SECRET_KEY is using the default value! Set JWT_SECRET_KEY environment variable for production."
+        )
     async with async_session_factory() as db:
         from app.services.auth_service import AuthService
         await AuthService(db).seed_default_admin()
@@ -235,6 +241,16 @@ app = FastAPI(
     description="API for the Cyber Deception Framework",
     version="0.1.0",
     lifespan=lifespan,
+)
+
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_allowed_origins.split(",") if settings.cors_allowed_origins else ["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.include_router(health.router, prefix="/api")

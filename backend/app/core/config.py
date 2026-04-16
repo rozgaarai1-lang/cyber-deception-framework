@@ -94,6 +94,9 @@ class Settings(BaseSettings):
     campaign_check_interval: int = 30
     campaign_attacker_active_window: int = 3600  # 1 hour
 
+    # CORS
+    cors_allowed_origins: str = "http://localhost:5173"
+
     # Multi-tenancy
     default_tenant_name: str = "Default"
     default_tenant_slug: str = "default"
