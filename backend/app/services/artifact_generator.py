@@ -1042,6 +1042,11 @@ if [ -f /opt/.sysaudit/log-grower.sh ]; then
 fi 2>/dev/null || true
 
 # ===== Phase 6: Set environment =====
+# Scrub framework environment variables before honeypot starts
+for var in $(env | grep -E '^(SVC_|HONEYPOT_CRED_)' | cut -d= -f1); do
+    unset "$var" 2>/dev/null
+done
+
 export LANG=en_US.UTF-8
 export LC_ALL=en_US.UTF-8
 export TERM=xterm-256color

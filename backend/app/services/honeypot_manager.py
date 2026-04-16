@@ -62,7 +62,7 @@ class HoneypotManager:
                 import json as json_mod
                 fp_config = json_mod.loads(fp.config) if isinstance(fp.config, str) else fp.config
                 for key, value in fp_config.items():
-                    env_key = f"CDF_{key.upper()}"
+                    env_key = f"SVC_{key.upper()}"
                     environment[env_key] = str(value) if not isinstance(value, str) else value
 
         # Inject credential baits into honeypot
