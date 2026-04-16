@@ -50,27 +50,36 @@ async def ingest_event(event: EventCreate, db=Depends(get_tenant_db), _: Current
     dispatch = DispatchRouter(db)
     await dispatch.dispatch(alert, None)
 
-    # Campaign auto-trigger
-    from app.services.campaign_templates import get_templates_for_rule
-    from app.services.campaign_orchestrator import CampaignOrchestrator
-    from app.services.credential_manager import CredentialManager
-    from unittest.mock import AsyncMock as _CampMock
+    # Adaptive campaign trigger — only for significant threats
+    if enriched.threat_score >= 0.6:
+        from app.services.campaign_templates import get_templates_for_rule
+        from app.services.campaign_orchestrator import CampaignOrchestrator
+        from app.services.credential_manager import CredentialManager
 
-    camp_templates = get_templates_for_rule(match.rule_name)
-    if camp_templates:
-        camp_cred_mgr = CredentialManager(db)
-        camp_orch = CampaignOrchestrator(db, _CampMock(), camp_cred_mgr)
-        if not await camp_orch.has_active_campaign(enriched.attacker_profile_id):
-            try:
-                await camp_orch.launch(
-                    attacker_id=enriched.attacker_profile_id,
-                    incident_id=alert.incident_id,
-                    template=camp_templates[0],
-                    target_segments=[event.source.rsplit("-", 1)[0]] if "-" in event.source else ["default"],
-                    trigger_type="correlation",
-                )
-            except Exception:
-                pass
+        camp_templates = get_templates_for_rule(match.rule_name)
+        if camp_templates:
+            camp_cred_mgr = CredentialManager(db)
+            # Campaign orchestrator without Docker dependency for auto-trigger
+            camp_orch = CampaignOrchestrator(db, None, camp_cred_mgr)
+            if not await camp_orch.has_active_campaign(enriched.attacker_profile_id):
+                try:
+                    await camp_orch.launch(
+                        attacker_id=enriched.attacker_profile_id,
+                        incident_id=alert.incident_id,
+                        template=camp_templates[0],
+                        target_segments=[event.source.rsplit("-", 1)[0]] if "-" in event.source else ["default"],
+                        trigger_type="correlation",
+                    )
+                except Exception:
+                    pass
+
+    # Track session depth dynamically
+    from app.services.session_tracker import SessionTracker
+    tracker = SessionTracker(db)
+    honeypot_id = event.payload.get("honeypot_id", event.source)
+    active_session = await tracker.get_active_session(enriched.attacker_profile_id, honeypot_id)
+    if active_session:
+        await tracker.update_session_depth(active_session.id, orm.id)
 
     from app.core.event_bus import event_bus
     try:
