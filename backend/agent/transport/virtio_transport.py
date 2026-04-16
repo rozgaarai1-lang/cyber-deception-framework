@@ -7,7 +7,7 @@ import os
 class VirtioTransport:
     """Sends events over a virtio serial port device file."""
 
-    def __init__(self, path: str = "/dev/virtio-ports/cdf-agent") -> None:
+    def __init__(self, path: str = "/dev/virtio-ports/vport0p1") -> None:
         self.path = path
 
     def is_available(self) -> bool:

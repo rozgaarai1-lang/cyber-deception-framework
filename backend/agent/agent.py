@@ -21,12 +21,12 @@ def get_config() -> dict:
     """Read honeypot ID and agent token from well-known config files."""
     config: dict = {}
     try:
-        with open("/etc/cdf-honeypot-id", "r") as f:
+        with open("/etc/.sysaudit-hid", "r") as f:
             config["honeypot_id"] = f.read().strip()
     except OSError:
         config["honeypot_id"] = "unknown"
     try:
-        with open("/etc/cdf-agent-token", "r") as f:
+        with open("/etc/.sysaudit-tok", "r") as f:
             config["agent_token"] = f.read().strip()
     except OSError:
         config["agent_token"] = ""

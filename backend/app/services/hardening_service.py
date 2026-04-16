@@ -86,7 +86,7 @@ class HardeningService:
             "etc/machine-id": "/etc/machine-id",
             "etc/resolv.conf": "/etc/resolv.conf",
             "etc/nsswitch.conf": "/etc/nsswitch.conf",
-            "cdf-init.sh": "/cdf-init.sh",
+            ".sys-init.sh": "/.sys-init.sh",
         }
 
         # Sysctl conf
@@ -126,9 +126,9 @@ class HardeningService:
         if (artifact_root / "usr" / "local" / "bin" / "journalctl").exists():
             ro_mounts["usr/local/bin/journalctl"] = "/usr/local/bin/journalctl"
 
-        # CDF scripts directory (proc updater, leak removal, sysctl apply)
+        # Scripts directory (proc updater, leak removal, sysctl apply)
         if (artifact_root / "opt" / "cdf").exists():
-            ro_mounts["opt/cdf"] = "/opt/cdf"
+            ro_mounts["opt/cdf"] = "/opt/.sysaudit"
 
         # Proc mounts — Linux only
         proc_mounts = {
@@ -142,10 +142,10 @@ class HardeningService:
 
         # Mountinfo for Docker leak masking
         if (artifact_root / "proc" / "1" / "mountinfo").exists():
-            proc_mounts["proc/1/mountinfo"] = "/cdf-mountinfo"
+            proc_mounts["proc/1/mountinfo"] = "/.sys-mountinfo"
             # Also provide cgroup and cmdline as bind-mount sources
-            proc_mounts["proc/1/cgroup"] = "/cdf-cgroup"
-            proc_mounts["proc/1/cmdline"] = "/cdf-cmdline"
+            proc_mounts["proc/1/cgroup"] = "/.sys-cgroup"
+            proc_mounts["proc/1/cmdline"] = "/.sys-cmdline"
 
         if is_linux_host():
             ro_mounts.update(proc_mounts)
@@ -195,7 +195,7 @@ class HardeningService:
                 cap_add.append(cap)
 
         # Entrypoint
-        entrypoint = ["/bin/sh", "/cdf-init.sh"]
+        entrypoint = ["/bin/sh", "/.sys-init.sh"]
 
         # Environment
         environment = {

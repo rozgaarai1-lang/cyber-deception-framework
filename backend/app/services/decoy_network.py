@@ -102,7 +102,7 @@ class DecoyNetworkManager:
                 self.client.containers.run,
                 image=config["image"],
                 detach=True,
-                name=f"cdf-decoy-{decoy_type}-{uuid.uuid4().hex[:8]}",
+                name=f"svc-net-{decoy_type}-{uuid.uuid4().hex[:8]}",
                 network=f"cdf-seg-{segment_id}",
                 command=config["command"],
             )

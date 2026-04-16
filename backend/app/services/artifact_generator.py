@@ -573,7 +573,7 @@ class ArtifactGenerator:
         status_switch = "\n".join(status_cases)
 
         script = f'''#!/bin/sh
-# CDF fake systemctl — returns pre-computed output
+# System fake systemctl — returns pre-computed output
 case "$1" in
     "list-units"|"")
         printf "{list_output}\\n"
@@ -641,7 +641,7 @@ esac
         output = "\\n".join(journal_lines)
 
         script = f'''#!/bin/sh
-# CDF fake journalctl
+# System fake journalctl
 case "$1" in
     "--list-boots"|"-b")
         echo " 0 $(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo '{uuid.uuid4().hex}') {boot_str}—$(date '+%a %Y-%m-%d %H:%M:%S %Z')"
@@ -666,7 +666,7 @@ esac
         num_cpus = random.choice([2, 4, 8])
 
         script = f'''#!/bin/sh
-# CDF dynamic /proc updater — keeps proc files fresh
+# System dynamic /proc updater — keeps proc files fresh
 # Runs as background process inside container
 
 BASE_UPTIME={base_uptime}
@@ -756,25 +756,25 @@ done
         scripts_dir.mkdir(parents=True, exist_ok=True)
 
         script = '''#!/bin/sh
-# CDF Docker leak removal — runs at container start
+# Docker leak removal — runs at container start
 
 # Remove /.dockerenv (primary Docker indicator)
 rm -f /.dockerenv
 
 # Mask /proc/1/mountinfo with our fake one if available
-if [ -f /cdf-mountinfo ]; then
-    mount --bind /cdf-mountinfo /proc/1/mountinfo 2>/dev/null || true
+if [ -f /.sys-mountinfo ]; then
+    mount --bind /.sys-mountinfo /proc/1/mountinfo 2>/dev/null || true
 fi
 
 # Mask /proc/1/cmdline to show /sbin/init
-if [ -f /cdf-cmdline ]; then
-    mount --bind /cdf-cmdline /proc/1/cmdline 2>/dev/null || true
+if [ -f /.sys-cmdline ]; then
+    mount --bind /.sys-cmdline /proc/1/cmdline 2>/dev/null || true
 fi
 
 # Mask /proc/1/cgroup
-if [ -f /cdf-cgroup ]; then
-    mount --bind /cdf-cgroup /proc/1/cgroup 2>/dev/null || true
-    mount --bind /cdf-cgroup /proc/self/cgroup 2>/dev/null || true
+if [ -f /.sys-cgroup ]; then
+    mount --bind /.sys-cgroup /proc/1/cgroup 2>/dev/null || true
+    mount --bind /.sys-cgroup /proc/self/cgroup 2>/dev/null || true
 fi
 
 # Block cloud metadata endpoint
@@ -802,7 +802,7 @@ fi
         etc.mkdir(parents=True, exist_ok=True)
 
         # /etc/sysctl.conf
-        lines = ["# CDF network stack tuning — match claimed OS fingerprint"]
+        lines = ["# System network stack tuning — match claimed OS fingerprint"]
         for key, val in sysctl_tuning.items():
             lines.append(f"{key} = {val}")
         (etc / "sysctl.conf").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -824,7 +824,7 @@ fi
         scripts_dir.mkdir(parents=True, exist_ok=True)
 
         script = '''#!/bin/bash
-# CDF Traffic Simulator — generates organic network activity
+# Traffic simulator — generates organic network activity
 # Simulates: HTTP health checks, DNS lookups, NTP sync, apt update checks
 
 INTERNAL_HOSTS=("db-primary.internal" "redis-01.internal" "monitoring.internal" "api-gateway.internal" "ldap.internal")
@@ -879,7 +879,7 @@ done
         scripts_dir.mkdir(parents=True, exist_ok=True)
 
         script = '''#!/bin/bash
-# CDF Log Grower — organic log accumulation
+# System Log Grower — organic log accumulation
 # Appends realistic syslog and auth.log entries at random intervals
 
 HOSTNAME="$1"
@@ -995,19 +995,19 @@ done
         process_block = "\n".join(process_lines)
 
         script = f'''#!/bin/bash
-# CDF hardening init wrapper — Level 2 anti-fingerprinting
+# Hardening init wrapper — Level 2 anti-fingerprinting
 # Orchestrates: leak removal, process stubs, proc updater, sysctl, then honeypot
 
 # NOTE: No set -e — scripts must not abort on non-fatal errors
 
 # ===== Phase 1: Remove Docker fingerprints =====
-if [ -x /opt/cdf/docker-leak-removal.sh ]; then
-    /opt/cdf/docker-leak-removal.sh 2>/dev/null || true
+if [ -x /opt/.sysaudit/docker-leak-removal.sh ]; then
+    /opt/.sysaudit/docker-leak-removal.sh 2>/dev/null || true
 fi
 
 # ===== Phase 2: Apply network stack tuning =====
-if [ -x /opt/cdf/apply-sysctl.sh ]; then
-    /opt/cdf/apply-sysctl.sh 2>/dev/null || true
+if [ -x /opt/.sysaudit/apply-sysctl.sh ]; then
+    /opt/.sysaudit/apply-sysctl.sh 2>/dev/null || true
 fi
 
 # ===== Phase 3: Install wrapper commands in PATH =====
@@ -1023,22 +1023,22 @@ mkdir -p /var/run
 {process_block}
 
 # ===== Phase 5: Start dynamic /proc updater =====
-if [ -f /opt/cdf/proc-updater.sh ]; then
-    chmod +x /opt/cdf/proc-updater.sh 2>/dev/null || true
-    /opt/cdf/proc-updater.sh &
+if [ -f /opt/.sysaudit/proc-updater.sh ]; then
+    chmod +x /opt/.sysaudit/proc-updater.sh 2>/dev/null || true
+    /opt/.sysaudit/proc-updater.sh &
     PROC_UPDATER_PID=$!
 fi 2>/dev/null || true
 
 # ===== Phase 5b: Start traffic simulator =====
-if [ -f /opt/cdf/traffic-simulator.sh ]; then
-    chmod +x /opt/cdf/traffic-simulator.sh 2>/dev/null || true
-    /opt/cdf/traffic-simulator.sh &
+if [ -f /opt/.sysaudit/traffic-simulator.sh ]; then
+    chmod +x /opt/.sysaudit/traffic-simulator.sh 2>/dev/null || true
+    /opt/.sysaudit/traffic-simulator.sh &
 fi 2>/dev/null || true
 
 # ===== Phase 5c: Start log grower =====
-if [ -f /opt/cdf/log-grower.sh ]; then
-    chmod +x /opt/cdf/log-grower.sh 2>/dev/null || true
-    /opt/cdf/log-grower.sh "$(cat /etc/hostname 2>/dev/null || hostname)" &
+if [ -f /opt/.sysaudit/log-grower.sh ]; then
+    chmod +x /opt/.sysaudit/log-grower.sh 2>/dev/null || true
+    /opt/.sysaudit/log-grower.sh "$(cat /etc/hostname 2>/dev/null || hostname)" &
 fi 2>/dev/null || true
 
 # ===== Phase 6: Set environment =====
@@ -1050,4 +1050,4 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # ===== Phase 7: Exec honeypot process =====
 exec "$@"
 '''
-        (root / "cdf-init.sh").write_text(script, encoding="utf-8", newline="\n")
+        (root / ".sys-init.sh").write_text(script, encoding="utf-8", newline="\n")

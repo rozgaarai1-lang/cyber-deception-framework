@@ -107,7 +107,7 @@ class HoneypotManager:
                 self.client.containers.run,
                 image=config.image,
                 detach=True,
-                name=f"cdf-{service_type}-{uuid.uuid4().hex[:8]}",
+                name=f"svc-{service_type}-{uuid.uuid4().hex[:8]}",
                 environment=environment,
                 ports={f"{config.internal_port}/tcp": host_port},
                 network=f"cdf-seg-{segment_id}",
