@@ -1,0 +1,26 @@
+id: brute_force
+name: "Brute Force Response"
+description: "Triggered when SSH brute force attempts exceed threshold"
+enabled: true
+
+trigger:
+  event_type: "ssh_brute_force"
+  conditions:
+    - field: "payload.attempts"
+      operator: "gte"
+      value: 50
+
+actions:
+  - type: "notify_soc"
+    escalation: "medium"
+    params:
+      webhook_url: "{config.soc_webhook_url}"
+      priority: "high"
+      message: "ALERT: SSH brute force from {source} — {payload.attempts} attempts detected"
+
+  - type: "firewall_rule"
+    escalation: "high"
+    params:
+      action: "rate_limit"
+      source_ip: "{source}"
+      direction: "inbound"

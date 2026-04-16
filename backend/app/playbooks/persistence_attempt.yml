@@ -1,0 +1,28 @@
+id: persistence_attempt
+name: "Persistence Attempt Response"
+description: "Triggered when an attacker attempts to establish persistence on a honeypot"
+enabled: true
+
+trigger:
+  event_type: "persistence_attempt"
+  conditions: []
+
+actions:
+  - type: "log_only"
+    escalation: "low"
+    params:
+      message: "Persistence attempt detected from {source} on {source_segment}"
+
+  - type: "notify_soc"
+    escalation: "medium"
+    params:
+      webhook_url: "{config.soc_webhook_url}"
+      priority: "high"
+      message: "ALERT: Persistence attempt from {source} — attacker establishing foothold"
+
+  - type: "firewall_rule"
+    escalation: "high"
+    params:
+      action: "block"
+      source_ip: "{source}"
+      direction: "inbound"

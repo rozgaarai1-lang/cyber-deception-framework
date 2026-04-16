@@ -1,0 +1,24 @@
+id: data_exfiltration
+name: "Data Exfiltration Response"
+description: "Triggered when large data transfers indicate potential exfiltration"
+enabled: true
+
+trigger:
+  event_type: "data_exfiltration"
+  conditions:
+    - field: "payload.bytes_transferred"
+      operator: "gt"
+      value: 10000
+
+actions:
+  - type: "isolate_segment"
+    escalation: "critical"
+    params:
+      segment_id: "{source_segment}"
+
+  - type: "notify_soc"
+    escalation: "critical"
+    params:
+      webhook_url: "{config.soc_webhook_url}"
+      priority: "critical"
+      message: "CRITICAL: Data exfiltration detected from {source} — {payload.bytes_transferred} bytes transferred"

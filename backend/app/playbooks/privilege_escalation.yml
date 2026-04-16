@@ -1,0 +1,21 @@
+id: privilege_escalation
+name: "Privilege Escalation Response"
+description: "Triggered when privilege escalation activity is detected on a honeypot"
+enabled: true
+
+trigger:
+  event_type: "privilege_escalation"
+  conditions: []
+
+actions:
+  - type: "notify_soc"
+    escalation: "critical"
+    params:
+      webhook_url: "{config.soc_webhook_url}"
+      priority: "critical"
+      message: "CRITICAL: Privilege escalation detected from {source} on segment {source_segment}"
+
+  - type: "isolate_segment"
+    escalation: "critical"
+    params:
+      segment_id: "{source_segment}"

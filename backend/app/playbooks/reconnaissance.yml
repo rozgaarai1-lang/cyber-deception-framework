@@ -1,0 +1,23 @@
+id: reconnaissance
+name: "Reconnaissance Response"
+description: "Triggered when port scanning activity exceeds threshold"
+enabled: true
+
+trigger:
+  event_type: "port_scan"
+  conditions:
+    - field: "payload.ports_scanned"
+      operator: "gte"
+      value: 100
+
+actions:
+  - type: "log_only"
+    escalation: "low"
+    params:
+      message: "Port scan detected from {source} — {payload.ports_scanned} ports scanned"
+
+  - type: "deploy_honeypot"
+    escalation: "medium"
+    params:
+      service_type: "http"
+      segment_id: "{source_segment}"

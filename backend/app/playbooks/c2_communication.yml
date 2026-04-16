@@ -1,0 +1,32 @@
+id: c2_communication
+name: "C2 Communication Response"
+description: "Triggered when command-and-control beacon activity is detected"
+enabled: true
+
+trigger:
+  event_type: "c2_beacon"
+  conditions:
+    - field: "payload.beacon_count"
+      operator: "gte"
+      value: 3
+
+actions:
+  - type: "dns_sinkhole"
+    escalation: "high"
+    params:
+      domain: "{payload.c2_domain}"
+      sinkhole_ip: "0.0.0.0"
+
+  - type: "firewall_rule"
+    escalation: "high"
+    params:
+      action: "block"
+      source_ip: "{source}"
+      direction: "outbound"
+
+  - type: "notify_soc"
+    escalation: "critical"
+    params:
+      webhook_url: "{config.soc_webhook_url}"
+      priority: "critical"
+      message: "CRITICAL: C2 beacon activity from {source} — {payload.beacon_count} beacons detected"
