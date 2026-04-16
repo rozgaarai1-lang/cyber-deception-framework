@@ -60,6 +60,14 @@ async def seeded_db(db):
     return db
 
 
+@pytest.fixture(autouse=True)
+def clear_rate_limit():
+    from app.routers.auth import _login_attempts
+    _login_attempts.clear()
+    yield
+    _login_attempts.clear()
+
+
 async def _login(client: AsyncClient, username: str, password: str) -> dict:
     resp = await client.post("/api/auth/login", json={"username": username, "password": password})
     return resp.json()

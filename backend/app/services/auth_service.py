@@ -13,9 +13,18 @@ from app.models.auth import UserORM
 logger = logging.getLogger(__name__)
 
 
+_refresh_token_blacklist: set[str] = set()
+
+
 class AuthService:
     def __init__(self, db_session: AsyncSession):
         self.db = db_session
+
+    def blacklist_refresh_token(self, token: str) -> None:
+        _refresh_token_blacklist.add(token)
+
+    def is_token_blacklisted(self, token: str) -> bool:
+        return token in _refresh_token_blacklist
 
     def hash_password(self, password: str) -> str:
         return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()

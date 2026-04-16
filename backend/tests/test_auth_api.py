@@ -60,6 +60,14 @@ async def seeded_db(db):
     return db
 
 
+@pytest.fixture(autouse=True)
+def clear_rate_limit():
+    from app.routers.auth import _login_attempts
+    _login_attempts.clear()
+    yield
+    _login_attempts.clear()
+
+
 async def _login(client: AsyncClient, username: str, password: str) -> dict:
     resp = await client.post("/api/auth/login", json={"username": username, "password": password})
     return resp.json()
@@ -96,7 +104,7 @@ async def test_register_by_commander(seeded_db, client):
     tokens = await _login(client, "commander1", "CmdPass123!")
     resp = await client.post(
         "/api/auth/register",
-        json={"username": "newuser", "email": "new@test.local", "password": "NewPass1!", "role": "viewer"},
+        json={"username": "newuser", "email": "new@test.local", "password": "NewPassWord1!xx", "role": "viewer"},
         headers={"Authorization": f"Bearer {tokens['access_token']}"},
     )
     assert resp.status_code == 201
@@ -108,7 +116,7 @@ async def test_register_by_analyst_forbidden(seeded_db, client):
     tokens = await _login(client, "analyst1", "AnalystPass123!")
     resp = await client.post(
         "/api/auth/register",
-        json={"username": "blocked", "email": "blocked@test.local", "password": "Pass1!", "role": "viewer"},
+        json={"username": "blocked", "email": "blocked@test.local", "password": "BlockedPass1!x", "role": "viewer"},
         headers={"Authorization": f"Bearer {tokens['access_token']}"},
     )
     assert resp.status_code == 403
@@ -127,12 +135,12 @@ async def test_change_password(seeded_db, client):
     tokens = await _login(client, "analyst1", "AnalystPass123!")
     resp = await client.put(
         "/api/auth/me/password",
-        json={"current_password": "AnalystPass123!", "new_password": "NewAnalyst1!"},
+        json={"current_password": "AnalystPass123!", "new_password": "NewAnalyst1!x"},
         headers={"Authorization": f"Bearer {tokens['access_token']}"},
     )
     assert resp.status_code == 200
     # Login with new password
-    resp2 = await client.post("/api/auth/login", json={"username": "analyst1", "password": "NewAnalyst1!"})
+    resp2 = await client.post("/api/auth/login", json={"username": "analyst1", "password": "NewAnalyst1!x"})
     assert resp2.status_code == 200
 
 

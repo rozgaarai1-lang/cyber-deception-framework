@@ -118,7 +118,7 @@ def test_register_request_validates_role():
     req = RegisterRequest(
         username="newuser",
         email="new@example.com",
-        password="strongpass",
+        password="StrongPass1!xx",
         role="commander",
     )
     assert req.role == "commander"
@@ -127,6 +127,6 @@ def test_register_request_validates_role():
         RegisterRequest(
             username="newuser",
             email="new@example.com",
-            password="strongpass",
+            password="StrongPass1!xx",
             role="superadmin",
         )

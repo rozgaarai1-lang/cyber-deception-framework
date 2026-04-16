@@ -14,7 +14,24 @@ class Base(DeclarativeBase):
 db_path = settings.database_url.replace("sqlite+aiosqlite:///", "")
 Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
-engine = create_async_engine(settings.database_url, echo=settings.debug)
+# SQLite uses StaticPool; other databases get proper connection pooling
+if settings.database_url.startswith("sqlite"):
+    from sqlalchemy.pool import StaticPool
+    engine = create_async_engine(
+        settings.database_url,
+        echo=settings.debug,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+else:
+    engine = create_async_engine(
+        settings.database_url,
+        echo=settings.debug,
+        pool_size=10,
+        max_overflow=20,
+        pool_recycle=3600,
+        pool_pre_ping=True,
+    )
 async_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 

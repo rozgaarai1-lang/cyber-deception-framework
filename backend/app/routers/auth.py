@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+import time
+from collections import defaultdict
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import CurrentUser, get_current_user, require_role
@@ -15,9 +18,24 @@ from app.services.auth_service import AuthService
 
 router = APIRouter(tags=["auth"])
 
+_login_attempts: dict[str, list[float]] = defaultdict(list)
+_MAX_ATTEMPTS = 5
+_WINDOW_SECONDS = 60
+
+
+def _check_rate_limit(ip: str) -> None:
+    now = time.time()
+    attempts = _login_attempts[ip]
+    # Remove old attempts
+    _login_attempts[ip] = [t for t in attempts if now - t < _WINDOW_SECONDS]
+    if len(_login_attempts[ip]) >= _MAX_ATTEMPTS:
+        raise HTTPException(status_code=429, detail="Too many login attempts. Try again in 60 seconds.")
+    _login_attempts[ip].append(now)
+
 
 @router.post("/auth/login", response_model=TokenResponse)
-async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
+async def login(body: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
+    _check_rate_limit(request.client.host)
     svc = AuthService(db)
     user = await svc.authenticate(body.username, body.password)
     if user is None:
@@ -34,6 +52,8 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
 @router.post("/auth/refresh", response_model=TokenResponse)
 async def refresh(body: RefreshRequest, db: AsyncSession = Depends(get_db)):
     svc = AuthService(db)
+    if svc.is_token_blacklisted(body.refresh_token):
+        raise HTTPException(status_code=401, detail="Refresh token has been revoked")
     payload = svc.decode_token(body.refresh_token)
     if payload is None or payload.get("type") != "refresh":
         raise HTTPException(status_code=401, detail="Invalid refresh token")
@@ -42,6 +62,7 @@ async def refresh(body: RefreshRequest, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid refresh token")
     access_token = svc.create_access_token(user.id, user.role)
     refresh_token = svc.create_refresh_token(user.id)
+    svc.blacklist_refresh_token(body.refresh_token)
     return TokenResponse(
         access_token=access_token,
         refresh_token=refresh_token,
